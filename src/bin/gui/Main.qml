@@ -1,0 +1,149 @@
+import QtQuick
+import QtQuick.Controls
+import QtQuick.Layouts
+import QtWebEngine
+import views
+
+ApplicationWindow {
+    id: window
+    width: 640
+    height: 480
+    minimumWidth: 200
+    minimumHeight: 250
+    visible: true
+    title: qsTr("DiceUi")
+
+
+    component CusHandle: Rectangle {
+        id: handleDelegate
+
+        property bool pressed //SplitHandle.pressed
+        property bool hovered //SplitHandle.hovered
+        property real pHeight
+
+        property bool vertical: false
+
+        implicitWidth: 4
+        implicitHeight: 4
+        color: handleDelegate.pressed ? "#black"
+            : (handleDelegate.hovered? Qt.lighter("#888888", 1.1) : "#888888")
+
+        containmentMask: Item {
+            x: handleDelegate.vertical ? 0 : (handleDelegate.width - width) / 2
+            y: handleDelegate.vertical ? (handleDelegate.height - height) / 2 : 0
+            width: handleDelegate.vertical ? handleDelegate.pHeight : 64
+            height:handleDelegate.vertical ?  64 : handleDelegate.pHeight
+        }
+    }
+
+
+    ColumnLayout {
+        anchors.fill: parent
+
+        RowLayout {
+            Layout.fillWidth: true
+            Label {
+                text: qsTr("Command:")
+            }
+            TextField {
+                id: command
+                text: "8d10"
+                Layout.fillWidth: true
+                onEditingFinished: DiceParserController.roll(command.text)
+            }
+            Button {
+                text: qsTr("Roll")
+                onClicked: DiceParserController.roll(command.text)
+
+            }
+        }
+
+        SplitView {
+            id: splitView1
+            Layout.fillHeight: true
+            Layout.fillWidth: true
+            handle: CusHandle {
+                pressed: SplitHandle.pressed
+                hovered: SplitHandle.hovered
+                pHeight: splitView1.height
+            }
+            ListView {
+                id: list
+                SplitView.fillHeight: true
+                SplitView.preferredWidth: 300
+                model: DiceParserController.resultModel
+                delegate: ItemDelegate {
+                    id: delegate
+                    required property string result
+                    text: result
+
+                    width: list.width
+                    height: 40
+
+                    onClicked: console.log("clicked:", result)
+
+                    contentItem: Label {
+                        text: delegate.result
+                        textFormat: Text.StyledText
+                        verticalAlignment: Qt.AlignVCenter
+                        horizontalAlignment: Qt.AlignHCenter
+                        height: delegate.height
+                    }
+
+                    background: Rectangle {
+                        radius: 8
+
+                        border.width: 1
+                        border.color: "black"
+                    }
+                }
+            }
+            SplitView {
+                id: splitView2
+                SplitView.fillHeight: true
+                SplitView.fillWidth: true
+                //orientation: Qt.Vertical
+
+                handle: CusHandle {
+                    pressed: SplitHandle.pressed
+                    hovered: SplitHandle.hovered
+                    pHeight: splitView2.height
+                }
+
+                SplitView {
+                    id: splitView3
+                    orientation: Qt.Vertical
+
+                    SplitView.fillWidth: true
+                    SplitView.fillHeight: true
+                    handle: CusHandle {
+                        pressed: SplitHandle.pressed
+                        hovered: SplitHandle.hovered
+                        pHeight: splitView3.width
+                        vertical: true
+                    }
+                    ScrollView {
+                        TextArea {
+                            text: DiceParserController.objectTree
+                        }
+                    }
+                    Rectangle {
+                        color: "white"
+                        DiceImageViewer {
+                            anchors.centerIn: parent
+                            imageData: DiceParserController.imageData
+                        }
+                    }
+                }
+
+                ScrollView {
+                    TextArea {
+                        text: DiceParserController.result
+                    }
+                }
+            }
+        }
+    }
+}
+//ui->m_treeedit->setPlainText(dot);
+//ui->m_webview->setUrl(QString("https://dreampuf.github.io/GraphvizOnline/?engine=dot#%1").arg(dot));
