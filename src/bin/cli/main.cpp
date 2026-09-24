@@ -57,6 +57,7 @@ enum EXPORTFORMAT
     MARKDOWN,
     JSON,
     BOT,
+    FinalScore,
     TEXT
 };
 #else
@@ -71,6 +72,14 @@ enum EXPORTFORMAT
 };
 #endif
 int returnValue= 0;
+
+void displayFinal(const QString& json)
+{
+    QJsonDocument doc= QJsonDocument::fromJson(json.toUtf8());
+    auto obj= doc.object();
+
+    out << obj["scalar"].toString() << "\n";
+}
 
 void displayJSon(QString json)
 {
@@ -378,6 +387,14 @@ int startDiceParsing(QStringList& cmds, bool withColor, QString baseColor, EXPOR
                         return hightlight ? QString("%1%2%3").arg(front, result, end) : result;
                     });
             }
+            /*else if(format == FinalScore)
+            {
+                json= parser.resultAsJSon(
+                    [](const QString& result, const QString& color, bool hightlight)
+                    {
+                        return result;
+                    });
+            }*/
             else
             {
                 allSameColor= true;
@@ -426,6 +443,9 @@ int startDiceParsing(QStringList& cmds, bool withColor, QString baseColor, EXPOR
             case JSON:
                 displayJSon(json);
                 break;
+            case FinalScore:
+                displayFinal(json);
+                break;
 #ifdef PAINTER_OP
             case IMAGE:
                 displayImage(json, withColor);
@@ -460,56 +480,35 @@ int main(int argc, char* argv[])
     EXPORTFORMAT format= TERMINAL;
 
     QCommandLineParser optionParser;
-    QCommandLineOption color(QStringList() << "c"
-                                           << "color-off",
-                             "Disable color to highlight result");
-    QCommandLineOption version(QStringList() << "v"
-                                             << "version",
-                               "Show the version and quit.");
+    QCommandLineOption color(QStringList() << "c" << "color-off", "Disable color to highlight result");
+    QCommandLineOption version(QStringList() << "v" << "version", "Show the version and quit.");
     QCommandLineOption reset(QStringList() << "reset-settings", "Erase the settings and use the default parameters");
-    QCommandLineOption alias(QStringList() << "a"
-                                           << "alias",
-                             "path to alias json files: <aliasfile>", "aliasfile");
+    QCommandLineOption alias(QStringList() << "a" << "alias", "path to alias json files: <aliasfile>", "aliasfile");
 
     QCommandLineOption aliasData(QStringList() << "alias-data", "alias in json data <aliasdata>", "aliasdata");
 
-    QCommandLineOption character(QStringList() << "s"
-                                               << "charactersheet",
+    QCommandLineOption character(QStringList() << "s" << "charactersheet",
                                  "set Parameters to simulate character sheet: <sheetfile>", "sheetfile");
-    QCommandLineOption markdown(QStringList() << "m"
-                                              << "markdown",
-                                "The output is formatted in markdown.");
-    QCommandLineOption bot(QStringList() << "b"
-                                         << "bot",
-                           "Discord bot.");
-    QCommandLineOption svg(QStringList() << "g"
-                                         << "svg",
-                           "The output is formatted in svg.");
-    QCommandLineOption outColor(QStringList() << "C"
-                                              << "color",
-                                "Use color for result: <color>", "color");
-    QCommandLineOption json(QStringList() << "j"
-                                          << "json",
-                            "The output is formatted in json.");
-    QCommandLineOption line(QStringList() << "l"
-                                          << "line",
-                            "The output is in one line [default].");
-    QCommandLineOption dotFile(QStringList() << "d"
-                                             << "dot-file",
+    QCommandLineOption markdown(QStringList() << "m" << "markdown", "The output is formatted in markdown.");
+    QCommandLineOption bot(QStringList() << "b" << "bot", "Discord bot.");
+    QCommandLineOption finalScore(QStringList() << "f" << "final", "Display only the final result");
+    QCommandLineOption svg(QStringList() << "g" << "svg", "The output is formatted in svg.");
+    QCommandLineOption outColor(QStringList() << "C" << "color", "Use color for result: <color>", "color");
+    QCommandLineOption json(QStringList() << "j" << "json", "The output is formatted in json.");
+    QCommandLineOption line(QStringList() << "l" << "line", "The output is in one line [default].");
+    QCommandLineOption dotFile(QStringList() << "d" << "dot-file",
                                "Instead of rolling dice, generate the execution tree and write it in "
                                "<dotfile>",
                                "dotfile");
-    QCommandLineOption translation(QStringList() << "t"
-                                                 << "translation",
+    QCommandLineOption translation(QStringList() << "t" << "translation",
                                    "path to the translation file: <translationfile>", "translationfile");
-    QCommandLineOption help(QStringList() << "h"
-                                          << "help",
-                            "Display this help");
+    QCommandLineOption help(QStringList() << "h" << "help", "Display this help");
 
     optionParser.addOption(color);
     optionParser.addOption(version);
     optionParser.addOption(reset);
     optionParser.addOption(dotFile);
+    optionParser.addOption(finalScore);
     optionParser.addOption(alias);
     optionParser.addOption(aliasData);
     optionParser.addOption(character);
@@ -535,10 +534,8 @@ int main(int argc, char* argv[])
     }
     else if(optionParser.isSet(version))
     {
-        out << "Rolisteam DiceParser v1.0.0"
-            << "\n";
-        out << "More Details: www.rolisteam.org"
-            << "\n";
+        out << "Rolisteam DiceParser v1.0.0" << "\n";
+        out << "More Details: www.rolisteam.org" << "\n";
         return 0;
     }
     else if(optionParser.isSet(reset))
@@ -560,6 +557,10 @@ int main(int argc, char* argv[])
     else if(optionParser.isSet(bot))
     {
         format= BOT;
+    }
+    else if(optionParser.isSet(finalScore))
+    {
+        format= FinalScore;
     }
     else if(optionParser.isSet(svg))
     {

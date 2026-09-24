@@ -380,15 +380,15 @@ bool ParsingToolBox::readOption(QString& str, ExecutionNode* previous) //,
                 auto validatorList= readValidatorList(str);
                 if(nullptr != validatorList)
                 {
-                    auto validity= isValidValidator(previous, validatorList);
+                    /*auto validity= isValidValidator(previous, validatorList);
                     if(validity != Dice::CONDITION_STATE::ERROR_STATE)
-                    {
-                        CountExecuteNode* countNode= new CountExecuteNode();
-                        countNode->setValidatorList(validatorList);
+                    {*/
+                    CountExecuteNode* countNode= new CountExecuteNode();
+                    countNode->setValidatorList(validatorList);
 
-                        previous->setNextNode(countNode);
-                        found= true;
-                    }
+                    previous->setNextNode(countNode);
+                    found= true;
+                    //}
                 }
                 else
                 {
@@ -511,6 +511,8 @@ bool ParsingToolBox::readOption(QString& str, ExecutionNode* previous) //,
                 found= readReplaceValueNode(str, scNode);
                 if(found)
                     previous->setNextNode(scNode);
+                else
+                    delete scNode;
             }
             break;
             case Bind:

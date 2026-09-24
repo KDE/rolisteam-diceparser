@@ -102,7 +102,8 @@ IF(STATIC_BUILD)
     endif()
 endif()
 
-add_library(diceparser_shared SHARED ${dice_sources} ${dice_public_headers})
+add_library(diceparser_shared SHARED ${dice_sources} ${dice_public_headers}
+  deckmanager.h deckmanager.cpp)
 set_target_properties(diceparser_shared PROPERTIES PUBLIC_HEADER "${public_header_widget}")
 target_compile_definitions(diceparser_shared PRIVATE DICEPARSER_LIBRARY)
 

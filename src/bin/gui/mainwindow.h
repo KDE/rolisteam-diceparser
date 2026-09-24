@@ -1,7 +1,9 @@
 #ifndef MAINWINDOW_H
 #define MAINWINDOW_H
 
+#include "diceparser/diceparser.h"
 #include <QMainWindow>
+#include <memory>
 
 class DiceParser;
 namespace Ui
@@ -22,7 +24,7 @@ protected slots:
 
 private:
     Ui::MainWindow* ui;
-    DiceParser* m_dieParser;
+    std::unique_ptr<DiceParser> m_diceParser;
 };
 
 #endif // MAINWINDOW_H

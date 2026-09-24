@@ -23,6 +23,7 @@
 #include "die.h"
 
 #include <QDebug>
+#include <QRandomGenerator>
 #include <QUuid>
 #include <algorithm>
 #include <array>
@@ -166,7 +167,7 @@ void Die::roll(bool adding)
     if(m_base > m_maxValue)
         return;
     std::uniform_int_distribution<qint64> dist(m_base, m_maxValue);
-    qint64 value= dist(s_rng);
+    qint64 value= dist(*QRandomGenerator::global());
     if((adding) || (m_rollResult.isEmpty()))
     {
         insertRollValue(value);

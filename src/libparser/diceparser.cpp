@@ -242,10 +242,20 @@ QString DiceParser::resultAsJSon(std::function<QString(const QString&, const QSt
     return doc.toJson();
 }
 
-void DiceParser::writeDownDotTree(QString filepath)
+void DiceParser::writeDownDotTree(const QString& filepath)
+{
+    QFile file(filepath);
+    if(file.open(QIODevice::WriteOnly))
+    {
+        QTextStream out(&file);
+        out << dumpObjectTree();
+    }
+}
+
+QString DiceParser::dumpObjectTree()
 {
     if(m_parsingToolbox->getStartNodes().empty())
-        return;
+        return {};
 
     QString str(QStringLiteral("digraph ExecutionTree {\n"));
     for(auto start : m_parsingToolbox->getStartNodes())
@@ -253,14 +263,9 @@ void DiceParser::writeDownDotTree(QString filepath)
         start->generateDotTree(str);
     }
     str.append(QStringLiteral("}\n"));
-
-    QFile file(filepath);
-    if(file.open(QIODevice::WriteOnly))
-    {
-        QTextStream in(&file);
-        in << str;
-    }
+    return str;
 }
+
 void DiceParser::setPathToHelp(QString l)
 {
     m_parsingToolbox->setHelpPath(l);

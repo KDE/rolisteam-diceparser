@@ -77,7 +77,8 @@ public:
     void cleanAll();
 
     // debug
-    void writeDownDotTree(QString filepath);
+    void writeDownDotTree(const QString& filepath);
+    QString dumpObjectTree();
 
     // control methods
     bool hasIntegerResultNotInFirst() const;
