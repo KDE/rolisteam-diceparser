@@ -158,6 +158,11 @@ void DiceParser::setComment(const QString& comment)
     m_parsingToolbox->setComment(comment);
 }
 
+void DiceParser::setDeckDict(const OrderedKeyValue<QString, QStringList>& deckDict)
+{
+    m_parsingToolbox->setDeckDict(deckDict);
+}
+
 QMap<Dice::ERROR_CODE, QString> DiceParser::errorMap() const
 {
     QMap<Dice::ERROR_CODE, QString> map;

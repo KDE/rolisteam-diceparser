@@ -41,6 +41,7 @@
 
 #include "diceparser/dicealias.h"
 #include "diceparser/diceparser.h"
+#include "diceparser/directaccessdatastructure.h"
 #include "diceparser/parsingtoolbox.h"
 #include "displaytoolbox.h"
 
@@ -292,9 +293,26 @@ void displayCommandResult(QString json, bool withColor, QString color)
 }
 
 int startDiceParsing(QStringList& cmds, bool withColor, QString baseColor, EXPORTFORMAT format, QJsonArray array,
-                     const QString& filePath)
+                     const QString& filePath, const QJsonObject& decks)
 {
     DiceParser parser;
+
+    OrderedKeyValue<QString, QStringList> deckData;
+    for(auto it= decks.begin(); it != decks.end(); ++it)
+    {
+        auto key= it.key();
+        qDebug() << key;
+
+        auto array= decks[key].toArray();
+        QStringList list;
+        for(auto const& arrayVal : std::as_const(array))
+        {
+            list.append(arrayVal.toString());
+        }
+        deckData.append(key, list);
+    }
+    parser.setDeckDict(deckData);
+
     parser.insertAlias(new DiceAlias("L5R5R", QStringLiteral("L[-,⨀,⨀⬢,❂⬢,❁,❁⬢]")), 0);
     parser.insertAlias(new DiceAlias("L5R5S", QStringLiteral("L[-,-,⨀,⨀,⨀❁,⨀⬢,⨀⬢,❂,❂⬢,❁,❁,❁]")), 1);
     // parser.setVariableDictionary({{"air", "3"}});
@@ -487,6 +505,9 @@ int main(int argc, char* argv[])
 
     QCommandLineOption aliasData(QStringList() << "alias-data", "alias in json data <aliasdata>", "aliasdata");
 
+    QCommandLineOption card(QStringList() << "cards", "path to card json files: <cardfile>", "cardfile");
+    QCommandLineOption carddata(QStringList() << "cards-data" << "cards in json data (Array) <carddata>", "carddata");
+
     QCommandLineOption character(QStringList() << "s" << "charactersheet",
                                  "set Parameters to simulate character sheet: <sheetfile>", "sheetfile");
     QCommandLineOption markdown(QStringList() << "m" << "markdown", "The output is formatted in markdown.");
@@ -513,6 +534,8 @@ int main(int argc, char* argv[])
     optionParser.addOption(aliasData);
     optionParser.addOption(character);
     optionParser.addOption(line);
+    optionParser.addOption(card);
+    optionParser.addOption(carddata);
     optionParser.addOption(markdown);
     optionParser.addOption(bot);
     optionParser.addOption(svg);
@@ -587,6 +610,20 @@ int main(int argc, char* argv[])
     for(auto& cmd : cmdList)
         cmd= QUrl::fromPercentEncoding(cmd.toUtf8());
 
+    QJsonObject cardJsonData;
+    if(optionParser.isSet(card))
+    {
+        auto cardPath= optionParser.value(card);
+
+        QFile file(cardPath);
+
+        if(file.open(QIODevice::ReadOnly))
+        {
+            QJsonDocument doc= QJsonDocument::fromJson(file.readAll());
+            cardJsonData= doc.object();
+        }
+    }
+
     QJsonArray aliases;
     if(optionParser.isSet(alias))
     {
@@ -608,7 +645,7 @@ int main(int argc, char* argv[])
     }
 
     formatColor= settings.value(colorkey, "red").value<QString>();
-    returnValue= startDiceParsing(cmdList, colorb, formatColor, format, aliases, dotFileStr);
+    returnValue= startDiceParsing(cmdList, colorb, formatColor, format, aliases, dotFileStr, cardJsonData);
     if(optionParser.isSet(help))
     {
         out << optionParser.helpText();

@@ -167,7 +167,7 @@ void Die::roll(bool adding)
     if(m_base > m_maxValue)
         return;
     std::uniform_int_distribution<qint64> dist(m_base, m_maxValue);
-    qint64 value= dist(*QRandomGenerator::global());
+    qint64 value= dist(s_rng);
     if((adding) || (m_rollResult.isEmpty()))
     {
         insertRollValue(value);

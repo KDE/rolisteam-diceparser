@@ -16,6 +16,25 @@ enum class CONDITION_STATE : int
     REACHABLE
 };
 
+enum class DeckPosition : short
+{
+    TopDeck,
+    MiddleDeck,
+    BottomDeck,
+    AtPosition,
+    Random
+};
+
+enum class DeckReplacement : short
+{
+    None,
+    OnPreviousPos,
+    OnTop,
+    OnBottom,
+    OnRandomPos,
+    AtPosition
+};
+
 enum class ERROR_CODE : int
 {
     NO_DICE_ERROR,
@@ -31,6 +50,11 @@ enum class ERROR_CODE : int
     UNEXPECTED_CHARACTER,
     NO_PREVIOUS_ERROR,
     NO_VALID_RESULT,
+    CARDS_INSERT_FAILDED,
+    CARDS_DRAW_FAILDED,
+    CARDS_OUT_OF_RANGE,
+    CARDS_NO_DECK_LIST,
+    CARD_DECK_UNFOUND,
     SCALAR_RESULT_EXPECTED,
     NO_VALIDATOR_LIST,
     NO_INTERNAL_INSTRUCTION
@@ -44,8 +68,10 @@ enum class RESULT_TYPE : int
     NONE= 0,
     SCALAR= 1,
     STRING= 2,
-    DICE_LIST= 4
+    DICE_LIST= 4,
+    CARDS= 8,
 };
+// Q_FLAG_NS(RESULT_TYPE)
 /**
  * @brief The ConditionType enum defines compare method
  */

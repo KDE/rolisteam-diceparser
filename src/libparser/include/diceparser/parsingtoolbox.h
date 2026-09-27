@@ -31,6 +31,7 @@
 #include <vector>
 
 #include "diceparserhelper.h"
+#include "directaccessdatastructure.h"
 #include "highlightdice.h"
 
 #include <diceparser/diceparser_global.h>
@@ -119,13 +120,27 @@ public:
         Bind,             // b
         AllSameExplode,   // t
         SwitchCaseOption, // S
-        TransformOption   // T
+        TransformOption,  // T
     };
     enum DiceOperator
     {
-        D,
-        L
+        DiceRoll,
+        ListRoll
     };
+    enum CardOperator
+    {
+        CardDraw,
+        CardShuffle,
+        CardInsert,
+        CardReset,
+        CardCut
+        /*
+         *         InsertCardOption,  // z
+        ShuffleCardOption, // w
+        CutCardOption,     // q
+        ResetCardOption    // v*/
+    };
+
     enum NodeAction
     {
         JumpBackward
@@ -174,7 +189,7 @@ public:
     bool readRepeaterArguments(RepeaterNode* node, QString& source);
     bool readRoundArguments(RoundNode* node, QString& source);
     bool readListExpression(QString& str, ExecutionNode*& node);
-    bool readExpression(QString& str, ExecutionNode*& node);
+    bool readExpression(QString& str, ExecutionNode*& node, bool& card);
     bool readInstructionOperator(QChar c);
     bool readNode(QString& str, ExecutionNode*& node);
     /**
@@ -191,8 +206,10 @@ public:
     bool readParameterNode(QString& str, ExecutionNode*& node);
     bool readFunction(QString& str, ExecutionNode*& node);
     bool readDice(QString& str, ExecutionNode*& node);
+    bool readCard(QString& str, ExecutionNode*& node);
     bool readDiceOperator(QString&, DiceOperator&);
-    bool readDiceExpression(QString&, ExecutionNode*& node);
+    bool readCardOperator(QString& str, CardOperator& op);
+    // bool readDiceExpression(QString&, ExecutionNode*& node);
     bool readOperator(QString&, ExecutionNode* previous);
     bool readCommand(QString& str, ExecutionNode*& node);
     bool readBlocInstruction(QString& str, ExecutionNode*& resultnode);
@@ -224,6 +241,10 @@ public:
     bool hasIntegerResultNotInFirst() const;
     bool hasDiceResult() const;
     bool hasStringResult() const;
+
+    bool readParamaterForCardDraw(QString& str, Dice::DeckPosition& p, Dice::DeckReplacement& r, qint64& index);
+    bool readDeckPosition(QString& str, Dice::DeckPosition& p);
+    bool readDeckReplacement(QString& str, Dice::DeckReplacement& r, qint64& index);
 
     // result
     static QString replaceVariableToValue(const QString& source, QStringList values,
@@ -260,11 +281,27 @@ public:
     static bool readStringResultParameter(QString& str);
     static QString replacePlaceHolderFromJson(const QString& source, const QJsonObject& obj);
 
+    bool readDeckName(QString& str, QString& name);
+
+    void setDeckDict(const OrderedKeyValue<QString, QStringList>& newDeckDict);
+
+private:
+    bool buildDiceOperator(QString& str, ExecutionNode*& node);
+    bool buildListOperator(QString& str, ExecutionNode*& node);
+    bool buildCardSelectOperator(QString& str, ExecutionNode*& node);
+    bool buildCardDrawOperator(QString& str, ExecutionNode*& node);
+    bool buildShuffleCard(QString& str, ExecutionNode*& node);
+    bool buildCutCardDeck(QString& str, ExecutionNode*& node);
+
 private:
     QMap<QString, Dice::CompareOperator> m_logicOp;
     QMap<QString, Dice::LogicOperation> m_logicOperation;
     QMap<QString, Dice::ConditionOperator> m_conditionOperation;
     std::vector<std::pair<QString, Dice::ArithmeticOperator>> m_arithmeticOperation;
+    QMap<QString, Dice::DeckPosition> m_deckPositionOperators;
+    QMap<QString, Dice::DeckReplacement> m_deckReplacementOperators;
+
+    QMap<QString, CardOperator> m_mapCardOp;
     QMap<QString, DiceOperator> m_mapDiceOp;
     QMap<QString, OptionOperator> m_OptionOp;
     QMap<QString, NodeAction> m_nodeActionMap;
@@ -280,6 +317,7 @@ private:
     static QHash<QString, QString> m_variableHash;
     QString m_helpPath;
     QList<DiceAlias*> m_aliasList;
+    OrderedKeyValue<QString, QStringList> m_deckDict;
 };
 
 #endif // PARSINGTOOLBOX_H

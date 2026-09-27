@@ -3,7 +3,9 @@
 import subprocess
 import math
 import statistics
+import threading
 from collections import Counter
+from concurrent.futures import ThreadPoolExecutor, as_completed
 
 from scipy.stats import chisquare, binomtest
 
@@ -13,8 +15,13 @@ from scipy.stats import chisquare, binomtest
 # ============================================================
 
 DICE_PROGRAM = "/opt/bin/dice"
+
 SAMPLES = 10000
 TIMEOUT = 2.0
+
+# Number of dice processes to run simultaneously.
+# Adjust this depending on how expensive /opt/bin/dice is.
+WORKERS = 16
 
 
 # ============================================================
@@ -26,7 +33,7 @@ def random_generator(parameter):
     Call the external dice program.
 
     Expected usage:
-        ./dice <parameter>
+        /opt/bin/dice -f <parameter>
 
     Expected output:
         A single integer, e.g. 1
@@ -36,15 +43,19 @@ def random_generator(parameter):
     """
 
     result = subprocess.run(
-        [DICE_PROGRAM,"-f",str(parameter)],
+        [DICE_PROGRAM, "-f", str(parameter)],
         capture_output=True,
         text=True,
         timeout=TIMEOUT,
         check=True
     )
 
+    if result.returncode != 0:
+        print(result.stdout.strip())
+        print(result.stderr.strip())
+
     output = result.stdout.strip()
-    #print(output," ", parameter)
+
     try:
         return int(output)
     except ValueError:
@@ -54,20 +65,49 @@ def random_generator(parameter):
 
 
 # ============================================================
-# Collect samples
+# Collect samples using multiple threads
 # ============================================================
 
-def generate_samples(parameter, count):
-    samples = []
+def generate_samples(parameter, count, workers=WORKERS):
+    """
+    Generate samples concurrently.
 
-    print(f"Generating {count:,} samples...")
+    Each worker thread launches its own /opt/bin/dice process.
+    """
 
-    for i in range(count):
-        value = random_generator(parameter)
-        samples.append(value)
+    print(
+        f"Generating {count:,} samples "
+        f"using {workers} workers..."
+    )
 
-        if (i + 1) % 100 == 0:
-            print(f"  {i + 1:,}/{count:,}")
+    samples = [None] * count
+
+    completed = 0
+    progress_lock = threading.Lock()
+
+    with ThreadPoolExecutor(max_workers=workers) as executor:
+
+        futures = {
+            executor.submit(random_generator, parameter): i
+            for i in range(count)
+        }
+
+        for future in as_completed(futures):
+
+            index = futures[future]
+
+            # Calling result() propagates exceptions from the
+            # worker thread.
+            samples[index] = future.result()
+
+            with progress_lock:
+                completed += 1
+
+                if completed % 100 == 0 or completed == count:
+                    print(
+                        f"  {completed:,}/{count:,}",
+                        flush=True
+                    )
 
     return samples
 
@@ -139,9 +179,6 @@ def test_runs(samples, sides):
     Convert every value into:
         LOW  = <= median
         HIGH = > median
-
-    A random sequence should not contain an unusual
-    number of runs.
     """
 
     median = (sides + 1) / 2
@@ -184,7 +221,6 @@ def test_runs(samples, sides):
 
     z = (runs - expected_runs) / math.sqrt(variance)
 
-    # Approximately normal for large samples.
     p_value = math.erfc(abs(z) / math.sqrt(2))
 
     passed = p_value >= 0.01
@@ -231,8 +267,6 @@ def test_serial_correlation(samples):
 
     correlation = numerator / denominator
 
-    # Rough threshold. With 100k samples, random noise
-    # should normally make correlation very close to zero.
     threshold = 4 / math.sqrt(n)
 
     passed = abs(correlation) < threshold
@@ -375,15 +409,16 @@ def main():
     # Parameter passed to the dice program.
     #
     # Example:
-    #     ./dice 6
+    #     ./dice -f 1d6
     #
     # means "roll a six-sided die".
-    sides = "1d6"
+    sides = "1d20"
     maxvalue = 6
 
     samples = generate_samples(
         parameter=sides,
-        count=SAMPLES
+        count=SAMPLES,
+        workers=WORKERS
     )
 
     results = [
@@ -401,4 +436,3 @@ def main():
 
 if __name__ == "__main__":
     main()
-

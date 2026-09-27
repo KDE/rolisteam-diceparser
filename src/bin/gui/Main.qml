@@ -47,14 +47,13 @@ ApplicationWindow {
             }
             TextField {
                 id: command
-                text: "8d10"
+                text: "2C\"card1\""
                 Layout.fillWidth: true
                 onEditingFinished: DiceParserController.roll(command.text)
             }
             Button {
                 text: qsTr("Roll")
                 onClicked: DiceParserController.roll(command.text)
-
             }
         }
 

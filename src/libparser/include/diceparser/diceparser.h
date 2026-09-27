@@ -34,6 +34,8 @@
 #include <diceparser/diceparserhelper.h>
 #include <diceparser/highlightdice.h>
 
+#include "directaccessdatastructure.h"
+
 class ExplodeDiceNode;
 class ParsingToolBox;
 class DiceRollerNode;
@@ -119,6 +121,7 @@ public:
     void setPathToHelp(QString l);
     void setVariableDictionary(const QHash<QString, QString>& variables);
     void setComment(const QString& comment);
+    void setDeckDict(const OrderedKeyValue<QString, QStringList>& deckDict);
 
 private:
     bool readBlocInstruction(QString& str, ExecutionNode*& resultnode);

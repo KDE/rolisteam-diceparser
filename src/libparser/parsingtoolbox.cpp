@@ -59,8 +59,9 @@ ParsingToolBox::ParsingToolBox()
     m_arithmeticOperation.push_back({QStringLiteral("/"), Dice::ArithmeticOperator::DIVIDE});
     m_arithmeticOperation.push_back({QStringLiteral("÷"), Dice::ArithmeticOperator::DIVIDE});
 
-    m_mapDiceOp.insert(QStringLiteral("D"), D);
-    m_mapDiceOp.insert(QStringLiteral("L"), L);
+    m_mapDiceOp.insert(QStringLiteral("D"), DiceRoll);
+    m_mapDiceOp.insert(QStringLiteral("L"), ListRoll);
+    // m_mapDiceOp.insert(QStringLiteral("C"), CardSelect);
 
     m_OptionOp.insert(QStringLiteral("k"), Keep);
     m_OptionOp.insert(QStringLiteral("K"), KeepAndExplode);
@@ -89,6 +90,28 @@ ParsingToolBox::ParsingToolBox()
     m_functionMap.insert({QStringLiteral("round"), ROUND});
 
     m_nodeActionMap.insert(QStringLiteral("@"), JumpBackward);
+
+    // cards
+    m_mapCardOp.insert(QStringLiteral("C"), CardDraw);
+    m_mapCardOp.insert(QStringLiteral("z"), CardInsert);
+    m_mapCardOp.insert(QStringLiteral("w"), CardShuffle);
+    m_mapCardOp.insert(QStringLiteral("q"), CardCut);
+    m_mapCardOp.insert(QStringLiteral("v"), CardReset);
+
+    m_deckPositionOperators.insert(QString(), Dice::DeckPosition::TopDeck);
+    m_deckPositionOperators.insert(QStringLiteral("-"), Dice::DeckPosition::MiddleDeck);
+    m_deckPositionOperators.insert(QStringLiteral("_"), Dice::DeckPosition::BottomDeck);
+    m_deckPositionOperators.insert(QStringLiteral("*"), Dice::DeckPosition::Random);
+    m_deckPositionOperators.insert(QStringLiteral("|"), Dice::DeckPosition::AtPosition);
+
+    m_deckReplacementOperators.insert(QString(), Dice::DeckReplacement::None);
+    m_deckReplacementOperators.insert(QStringLiteral("°"), Dice::DeckReplacement::OnTop);
+    m_deckReplacementOperators.insert(QStringLiteral("|"), Dice::DeckReplacement::AtPosition);
+    m_deckReplacementOperators.insert(QStringLiteral("_"), Dice::DeckReplacement::OnBottom);
+    m_deckReplacementOperators.insert(QStringLiteral("p"), Dice::DeckReplacement::OnPreviousPos);
+    m_deckReplacementOperators.insert(QStringLiteral("*"), Dice::DeckReplacement::OnRandomPos);
+
+    // cards
 
     m_commandList.append(QStringLiteral("help"));
     m_commandList.append(QStringLiteral("la"));

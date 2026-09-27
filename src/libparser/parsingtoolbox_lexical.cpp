@@ -130,10 +130,11 @@ bool ParsingToolBox::readVariable(QString& str, qint64& myNumber, QString& reaso
     if(str.isEmpty())
         return false;
 
-    if(str.startsWith("${"))
-    {
-        str= str.remove(0, 2);
-    }
+    if(!str.startsWith("${"))
+        return false;
+
+    str= str.remove(0, 2);
+
     QString key;
     int post= str.indexOf('}');
     key= str.left(post);

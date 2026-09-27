@@ -17,6 +17,7 @@ ${dice_header_path}/dicealias.h
 ${dice_header_path}/diceparser.h
 ${dice_header_path}/diceparserhelper.h
 ${dice_header_path}/highlightdice.h
+${dice_header_path}/directaccessdatastructure.h
 ${dice_header_path}/parsingtoolbox.h # should not be public…
 )
 
@@ -35,6 +36,7 @@ SET( dice_sources
     ${CMAKE_CURRENT_SOURCE_DIR}/parsingtoolbox_nodes.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/parsingtoolbox_result.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/parsingtoolbox_substitution.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/cardtools.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/dicealias.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/result/result.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/result/scalarresult.cpp
@@ -73,7 +75,22 @@ SET( dice_sources
     ${CMAKE_CURRENT_SOURCE_DIR}/node/switchcasenode.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/node/replacevaluenode.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/node/roundnode.cpp
-
+    ${CMAKE_CURRENT_SOURCE_DIR}/node/cards/cutnode.cpp  
+    ${CMAKE_CURRENT_SOURCE_DIR}/node/cards/cutnode.h  
+    ${CMAKE_CURRENT_SOURCE_DIR}/node/cards/drawnode.cpp  
+    ${CMAKE_CURRENT_SOURCE_DIR}/node/cards/drawnode.h  
+    ${CMAKE_CURRENT_SOURCE_DIR}/node/cards/insertnode.cpp  
+    ${CMAKE_CURRENT_SOURCE_DIR}/node/cards/insertnode.h  
+    ${CMAKE_CURRENT_SOURCE_DIR}/node/cards/resetnode.cpp 
+    ${CMAKE_CURRENT_SOURCE_DIR}/node/cards/resetnode.h 
+    ${CMAKE_CURRENT_SOURCE_DIR}/node/cards/shufflenode.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/node/cards/shufflenode.h
+    ${CMAKE_CURRENT_SOURCE_DIR}/result/cardresult.h
+    ${CMAKE_CURRENT_SOURCE_DIR}/result/cardresult.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/node/cards/deckselector.h
+    ${CMAKE_CURRENT_SOURCE_DIR}/node/cards/deckselector.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/node/cards/abstractcardnode.h
+    ${CMAKE_CURRENT_SOURCE_DIR}/node/cards/abstractcardnode.cpp
 )
 
 include(install_helper OPTIONAL RESULT_VARIABLE installFound)
@@ -92,6 +109,7 @@ IF(STATIC_BUILD)
         ${CMAKE_CURRENT_SOURCE_DIR}
         ${CMAKE_CURRENT_SOURCE_DIR}/include
         ${CMAKE_CURRENT_SOURCE_DIR}/node
+        ${CMAKE_CURRENT_SOURCE_DIR}/node/cards
         ${CMAKE_CURRENT_SOURCE_DIR}/result
       PUBLIC
         $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/include>

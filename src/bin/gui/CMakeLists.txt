@@ -1,6 +1,6 @@
 cmake_minimum_required(VERSION 3.16)
 
-project(gui2 VERSION 0.1 LANGUAGES CXX)
+project(gui VERSION 0.1 LANGUAGES CXX)
 
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 
@@ -11,13 +11,13 @@ pkg_check_modules(GRAPHVIZ REQUIRED libgvc libcgraph)
 qt_standard_project_setup()
 
 
-qt_add_executable(appgui2
+qt_add_executable(diceUI
     main.cpp
     resultmodel.cpp
     resultmodel.h
 )
 
-qt_add_qml_module(appgui2
+qt_add_qml_module(diceUI
     URI views
     QML_FILES
         Main.qml
@@ -25,21 +25,21 @@ qt_add_qml_module(appgui2
     SOURCES diceimageviewer.h diceimageviewer.cpp
 )
 
-target_include_directories(appgui2 PRIVATE ${GRAPHVIZ_INCLUDE_DIRS})
-target_link_directories(appgui2 PRIVATE ${GRAPHVIZ_LIBRARY_DIRS})
+target_include_directories(diceUI PRIVATE ${GRAPHVIZ_INCLUDE_DIRS})
+target_link_directories(diceUI PRIVATE ${GRAPHVIZ_LIBRARY_DIRS})
 
-set_target_properties(appgui2 PROPERTIES
+set_target_properties(diceUI PROPERTIES
     MACOSX_BUNDLE_BUNDLE_VERSION ${PROJECT_VERSION}
     MACOSX_BUNDLE_SHORT_VERSION_STRING ${PROJECT_VERSION_MAJOR}.${PROJECT_VERSION_MINOR}
     MACOSX_BUNDLE TRUE
     WIN32_EXECUTABLE TRUE
 )
 
-target_link_libraries(appgui2
+target_link_libraries(diceUI
     PRIVATE Qt6::Quick Qt6::Svg Qt::WebEngineQuick diceparser_shared  ${GRAPHVIZ_LIBRARIES}
 )
 
-install(TARGETS appgui2
+install(TARGETS diceUI
     BUNDLE DESTINATION .
     LIBRARY DESTINATION ${CMAKE_INSTALL_LIBDIR}
     RUNTIME DESTINATION ${CMAKE_INSTALL_BINDIR}

@@ -23,6 +23,12 @@
 
 #include "node/allsamenode.h"
 #include "node/bind.h"
+#include "node/cards/cutnode.h"
+#include "node/cards/deckselector.h"
+#include "node/cards/drawnode.h"
+#include "node/cards/insertnode.h"
+#include "node/cards/resetnode.h"
+#include "node/cards/shufflenode.h"
 #include "node/countexecutenode.h"
 #include "node/dicerollernode.h"
 #include "node/executionnode.h"
@@ -117,25 +123,13 @@ bool ParsingToolBox::readRoundArguments(RoundNode* node, QString& source)
     return true;
 }
 
-bool ParsingToolBox::readExpression(QString& str, ExecutionNode*& node)
+bool ParsingToolBox::readExpression(QString& str, ExecutionNode*& node, bool& card)
 {
     ExecutionNode* operandNode= nullptr;
     if(readOpenParentheses(str))
     {
         ExecutionNode* internalNode= nullptr;
         bool hasExpression= readListExpression(str, internalNode);
-        /*while(readExpression(str, next))
-        {
-            hasExpression= true;
-            if(!internalNode && next)
-                internalNode= next; // first node
-
-            if(last)
-                last->setNextNode(next);
-
-            last= getLeafNode(next);
-            next= nullptr;
-        }*/
         if(hasExpression)
         {
             ParenthesesNode* parentheseNode= new ParenthesesNode();
@@ -145,11 +139,17 @@ bool ParsingToolBox::readExpression(QString& str, ExecutionNode*& node)
             {
                 ExecutionNode* diceNode= nullptr;
                 ExecutionNode* operatorNode= nullptr;
+
                 if(readDice(str, diceNode))
                 {
                     parentheseNode->setNextNode(diceNode);
                 }
-                else if(readExpression(str, operatorNode))
+                else if(readCard(str, diceNode))
+                {
+                    card= true;
+                    parentheseNode->setNextNode(diceNode);
+                }
+                else if(readExpression(str, operatorNode, card))
                 {
                     parentheseNode->setNextNode(operatorNode);
                 }
@@ -182,6 +182,11 @@ bool ParsingToolBox::readExpression(QString& str, ExecutionNode*& node)
         ExecutionNode* diceNode= nullptr;
         if(readDice(str, diceNode))
         {
+            operandNode->setNextNode(diceNode);
+        }
+        else if(readCard(str, diceNode))
+        {
+            card= true;
             operandNode->setNextNode(diceNode);
         }
         node= operandNode;
@@ -217,6 +222,12 @@ bool ParsingToolBox::readExpression(QString& str, ExecutionNode*& node)
             numberNode->setNumber(1);
             numberNode->setNextNode(diceNode);
             node= numberNode;
+            return true;
+        }
+        else if(readCard(str, diceNode))
+        {
+            card= true;
+            node= diceNode;
             return true;
         }
         else
@@ -642,7 +653,8 @@ bool ParsingToolBox::readParameterNode(QString& str, ExecutionNode*& node)
         return false;
 
     str= str.remove(0, 1);
-    if(readExpression(str, node))
+    bool card{false};
+    if(readExpression(str, node, card))
     {
         if(str.startsWith(")"))
         {
@@ -701,7 +713,8 @@ bool ParsingToolBox::readListExpression(QString& str, ExecutionNode*& node)
     ExecutionNode* last= nullptr;
     bool hasExpression= false;
     bool firstLoop= true;
-    while(readExpression(str, next))
+    bool card{false};
+    while(readExpression(str, next, card))
     {
         hasExpression= true;
         if(firstLoop)
@@ -756,92 +769,272 @@ bool ParsingToolBox::readBlocInstruction(QString& str, ExecutionNode*& resultnod
     return false;
 }
 
+bool ParsingToolBox::buildDiceOperator(QString& str, ExecutionNode*& node)
+{
+    qint64 max;
+    qint64 min;
+    bool unique= (ParsingToolBox::UNIQUE == readListOperator(str)) ? true : false;
+    Dice::ArithmeticOperator op;
+
+    bool hasOp= readArithmeticOperator(str, op);
+    if(readNumber(str, max))
+    {
+        if(max < 1)
+        {
+            m_errorMap.insert(
+                Dice::ERROR_CODE::BAD_SYNTAXE,
+                QObject::tr("Dice with %1 face(s) does not exist. Please, put a value higher than 0").arg(max));
+            return false;
+        }
+        DiceRollerNode* drNode= new DiceRollerNode(max);
+        drNode->setUnique(unique);
+        if(hasOp)
+        {
+            drNode->setOperator(op);
+        }
+        node= drNode;
+        ExecutionNode* current= drNode;
+        while(readOption(str, current))
+        {
+            current= ParsingToolBox::getLeafNode(current);
+        }
+        return true;
+    }
+    else if(readDiceRange(str, min, max))
+    {
+        DiceRollerNode* drNode= new DiceRollerNode(max, min);
+        drNode->setUnique(unique);
+        if(hasOp)
+        {
+            drNode->setOperator(op);
+        }
+        node= drNode;
+        ExecutionNode* current= drNode;
+        while(readOption(str, current))
+        {
+            current= ParsingToolBox::getLeafNode(current);
+        }
+        return true;
+    }
+
+    return false;
+}
+
+bool ParsingToolBox::buildListOperator(QString& str, ExecutionNode*& node)
+{
+    QStringList list;
+    QList<Range> listRange;
+    ParsingToolBox::LIST_OPERATOR op= readListOperator(str);
+    if(readList(str, list, listRange))
+    {
+        ListSetRollNode* lsrNode= new ListSetRollNode();
+        lsrNode->setRangeList(listRange);
+        if(op == ParsingToolBox::UNIQUE || op == ParsingToolBox::UniqueAndNoComma)
+        {
+            lsrNode->setUnique(true);
+        }
+        if(op == ParsingToolBox::NOCOMMA || op == ParsingToolBox::UniqueAndNoComma)
+        {
+            lsrNode->setNoComma(true);
+        }
+        lsrNode->setListValue(list);
+        node= lsrNode;
+        return true;
+    }
+    else
+    {
+        m_errorMap.insert(
+            Dice::ERROR_CODE::BAD_SYNTAXE,
+            QObject::tr("List is missing after the L operator. Please, add it (e.g : 1L[sword,spear,gun,arrow])"));
+    }
+    return false;
+}
+
+bool ParsingToolBox::buildCardSelectOperator(QString& str, ExecutionNode*& node)
+{
+    QString deckName;
+    if(readString(str, deckName))
+    {
+        ExecutionNode* node2;
+        auto deckNode= new DeckSelector();
+        deckNode->setDictDeck(m_deckDict);
+        deckNode->setDeckName(deckName);
+        node= deckNode;
+    }
+
+    return true;
+}
+
+bool ParsingToolBox::buildCardDrawOperator(QString& str, ExecutionNode*& node)
+{
+    ExecutionNode* node2{nullptr};
+    buildCardSelectOperator(str, node2);
+    Dice::DeckPosition p= Dice::DeckPosition::TopDeck;
+    Dice::DeckReplacement r= Dice::DeckReplacement::None;
+    qint64 index= -1;
+
+    readParamaterForCardDraw(str, p, r, index);
+    auto drawNode= new DrawCardNode();
+    drawNode->setSelectCardDeckNode(node2);
+    drawNode->setParameters(p, r, index);
+
+    node= drawNode;
+
+    ExecutionNode* current= drawNode;
+    while(readOption(str, current))
+    {
+        current= ParsingToolBox::getLeafNode(current);
+    }
+
+    return true;
+}
+
+bool ParsingToolBox::buildShuffleCard(QString& str, ExecutionNode*& node)
+{
+    ExecutionNode* node2= nullptr;
+    buildCardSelectOperator(str, node2);
+
+    auto shuffleNode= new ShuffleNode();
+    shuffleNode->setSelectCardDeckNode(node2);
+    node= shuffleNode;
+    return true;
+}
+
+bool ParsingToolBox::buildCutCardDeck(QString& str, ExecutionNode*& node)
+{
+    ExecutionNode* node2= nullptr;
+    buildCardSelectOperator(str, node2);
+
+    auto shuffleNode= new CutNode();
+    shuffleNode->setSelectCardDeckNode(node2);
+    node= shuffleNode;
+    return true;
+}
+
+void ParsingToolBox::setDeckDict(const OrderedKeyValue<QString, QStringList>& newDeckDict)
+{
+    m_deckDict= newDeckDict;
+}
+
+bool ParsingToolBox::readCard(QString& str, ExecutionNode*& node)
+{
+    CardOperator currentOperator;
+
+    if(!readCardOperator(str, currentOperator))
+        return false;
+
+    switch(currentOperator)
+    {
+    case CardDraw:
+        return buildCardDrawOperator(str, node);
+    case CardShuffle:
+        return buildShuffleCard(str, node);
+    case CardInsert:
+        break;
+    case CardReset:
+        break;
+    case CardCut:
+        return buildCutCardDeck(str, node);
+        break;
+    }
+    return false;
+}
+
 bool ParsingToolBox::readDice(QString& str, ExecutionNode*& node)
 {
     DiceOperator currentOperator;
 
-    if(readDiceOperator(str, currentOperator))
-    {
-        if(currentOperator == D)
-        {
-            qint64 max;
-            qint64 min;
-            bool unique= (ParsingToolBox::UNIQUE == readListOperator(str)) ? true : false;
-            Dice::ArithmeticOperator op;
+    if(!readDiceOperator(str, currentOperator))
+        return false;
 
-            bool hasOp= readArithmeticOperator(str, op);
-            if(readNumber(str, max))
-            {
-                if(max < 1)
-                {
-                    m_errorMap.insert(
-                        Dice::ERROR_CODE::BAD_SYNTAXE,
-                        QObject::tr("Dice with %1 face(s) does not exist. Please, put a value higher than 0").arg(max));
-                    return false;
-                }
-                DiceRollerNode* drNode= new DiceRollerNode(max);
-                drNode->setUnique(unique);
-                if(hasOp)
-                {
-                    drNode->setOperator(op);
-                }
-                node= drNode;
-                ExecutionNode* current= drNode;
-                while(readOption(str, current))
-                {
-                    current= ParsingToolBox::getLeafNode(current);
-                }
-                return true;
-            }
-            else if(readDiceRange(str, min, max))
-            {
-                DiceRollerNode* drNode= new DiceRollerNode(max, min);
-                drNode->setUnique(unique);
-                if(hasOp)
-                {
-                    drNode->setOperator(op);
-                }
-                node= drNode;
-                ExecutionNode* current= drNode;
-                while(readOption(str, current))
-                {
-                    current= ParsingToolBox::getLeafNode(current);
-                }
-                return true;
-            }
-        }
-        else if(currentOperator == L)
+    switch(currentOperator)
+    {
+    case DiceRoll:
+        return buildDiceOperator(str, node);
+    case ListRoll:
+        return buildListOperator(str, node);
+    }
+    return false;
+}
+
+bool ParsingToolBox::readCardOperator(QString& str, CardOperator& op)
+{
+    QStringList listKey= m_mapCardOp.keys();
+    for(const QString& key : std::as_const(listKey))
+    {
+        if(str.startsWith(key, Qt::CaseInsensitive))
         {
-            QStringList list;
-            QList<Range> listRange;
-            ParsingToolBox::LIST_OPERATOR op= readListOperator(str);
-            if(readList(str, list, listRange))
-            {
-                ListSetRollNode* lsrNode= new ListSetRollNode();
-                lsrNode->setRangeList(listRange);
-                if(op == ParsingToolBox::UNIQUE || op == ParsingToolBox::UniqueAndNoComma)
-                {
-                    lsrNode->setUnique(true);
-                }
-                if(op == ParsingToolBox::NOCOMMA || op == ParsingToolBox::UniqueAndNoComma)
-                {
-                    lsrNode->setNoComma(true);
-                }
-                lsrNode->setListValue(list);
-                node= lsrNode;
-                return true;
-            }
-            else
-            {
-                m_errorMap.insert(
-                    Dice::ERROR_CODE::BAD_SYNTAXE,
-                    QObject::tr(
-                        "List is missing after the L operator. Please, add it (e.g : 1L[sword,spear,gun,arrow])"));
-            }
+            str= str.remove(0, key.size());
+            op= m_mapCardOp.value(key);
+            return true;
+        }
+    }
+    return false;
+}
+
+bool ParsingToolBox::readDeckName(QString& str, QString& name)
+{
+    if(readOpenParentheses(str))
+    {
+        int pos= str.indexOf(')');
+        if(pos != -1)
+        {
+            name= str.left(pos);
+            str= str.remove(0, pos + 1);
+            return true;
         }
     }
 
     return false;
+}
+
+bool ParsingToolBox::readDeckPosition(QString& str, Dice::DeckPosition& p)
+{
+    if(str.isEmpty())
+        return false;
+    auto idx= str.indexOf(",");
+    if(idx < 0)
+        idx= str.indexOf("]");
+
+    auto c= str.first(idx);
+    str.remove(0, idx);
+    if(str.startsWith(","))
+        str.remove(0, 1);
+    p= m_deckPositionOperators.value(c, Dice::DeckPosition::TopDeck);
+
+    return true;
+}
+
+bool ParsingToolBox::readDeckReplacement(QString& str, Dice::DeckReplacement& r, qint64& index)
+{
+    if(str.isEmpty())
+        return false;
+
+    auto idx= 1;
+
+    auto c= str.first(idx);
+    str.remove(0, idx);
+    if(str.startsWith(","))
+        str.remove(0, 1);
+
+    r= m_deckReplacementOperators.value(c, Dice::DeckReplacement::None);
+
+    return true;
+}
+
+bool ParsingToolBox::readParamaterForCardDraw(QString& str, Dice::DeckPosition& p, Dice::DeckReplacement& r,
+                                              qint64& index)
+{
+    if(!str.startsWith("["))
+        return false;
+    str.remove(0, 1);
+    readDeckPosition(str, p);
+    readDeckReplacement(str, r, index);
+
+    if(r == Dice::DeckReplacement::AtPosition)
+        readNumber(str, index);
+
+    return true;
 }
 
 bool ParsingToolBox::readCommand(QString& str, ExecutionNode*& node)
@@ -868,7 +1061,7 @@ bool ParsingToolBox::readCommand(QString& str, ExecutionNode*& node)
     return false;
 }
 
-bool ParsingToolBox::readDiceExpression(QString& str, ExecutionNode*& node)
+/*bool ParsingToolBox::readDiceExpression(QString& str, ExecutionNode*& node)
 {
     bool returnVal= false;
 
@@ -896,7 +1089,7 @@ bool ParsingToolBox::readDiceExpression(QString& str, ExecutionNode*& node)
         returnVal= false;
     }
     return returnVal;
-}
+}*/
 
 bool ParsingToolBox::readOperator(QString& str, ExecutionNode* previous)
 {
@@ -912,7 +1105,8 @@ bool ParsingToolBox::readOperator(QString& str, ExecutionNode* previous)
         ScalarOperatorNode* node= new ScalarOperatorNode();
         node->setArithmeticOperator(op);
         ExecutionNode* nodeExec= nullptr;
-        if(readExpression(str, nodeExec))
+        bool card{false};
+        if(readExpression(str, nodeExec, card))
         {
             node->setInternalNode(nodeExec);
             if(nullptr == nodeExec)
@@ -1047,42 +1241,47 @@ std::vector<ExecutionNode*> ParsingToolBox::readInstructionList(QString& str, bo
     while(readInstruction)
     {
         ExecutionNode* startNode= nullptr;
-        bool keepParsing= readExpression(str, startNode);
-        if(nullptr != startNode)
+        bool card{false};
+        bool keepParsing= readExpression(str, startNode, card);
+        if(nullptr == startNode)
         {
-            startNodes.push_back(startNode);
-            auto latest= startNode;
-            if(keepParsing)
+            readInstruction= false;
+            continue;
+        }
+        startNodes.push_back(startNode);
+        auto latest= startNode;
+        if(keepParsing)
+        {
+            latest= ParsingToolBox::getLeafNode(latest);
+            keepParsing= !str.isEmpty();
+            while(keepParsing)
             {
-                latest= ParsingToolBox::getLeafNode(latest);
-                keepParsing= !str.isEmpty();
-                while(keepParsing)
+                auto before= str;
+                ExecutionNode* node;
+                if(readOperator(str, latest))
                 {
-                    auto before= str;
-                    if(readOperator(str, latest))
-                    {
-                        latest= ParsingToolBox::getLeafNode(latest);
-                    }
-                    keepParsing= (!str.isEmpty() && (before != str));
+                    latest= ParsingToolBox::getLeafNode(latest);
                 }
-            }
-            if(!str.isEmpty() && readInstructionOperator(str[0]))
-            {
-                str= str.remove(0, 1);
-            }
-            else
-            {
-                QString result;
-                QString comment;
-                if(readComment(str, result, comment))
+                else if(card && readExpression(str, node, card)) // card node management
                 {
-                    m_comment= result;
+                    latest->setNextNode(node);
+                    latest= ParsingToolBox::getLeafNode(node);
                 }
-                readInstruction= false;
+                keepParsing= (!str.isEmpty() && (before != str));
             }
+        }
+        if(!str.isEmpty() && readInstructionOperator(str[0]))
+        {
+            str= str.remove(0, 1);
         }
         else
         {
+            QString result;
+            QString comment;
+            if(readComment(str, result, comment))
+            {
+                m_comment= result;
+            }
             readInstruction= false;
         }
     }
