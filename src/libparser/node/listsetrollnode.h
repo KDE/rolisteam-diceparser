@@ -30,8 +30,8 @@ public:
     std::pair<qint64, qint64> getRange() const;
 
 private:
-    void getValueFromDie(Die* die, QStringList& rollResult);
-    void computeFacesNumber(Die* die);
+    //void getValueFromDie(Die* die, QStringList& rollResult);
+    //void computeFacesNumber(Die* die);
 
 private:
     QStringList m_values;

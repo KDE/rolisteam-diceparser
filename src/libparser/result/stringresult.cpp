@@ -39,6 +39,11 @@ void StringResult::setNoComma(bool b)
     m_commaSeparator= !b;
 }
 
+void StringResult::setMaxValue(qint64 max)
+{
+    m_maxValue= max;
+}
+
 QString StringResult::getText() const
 {
     return m_commaSeparator ? m_value.join(",") : m_value.join(QString());
@@ -56,6 +61,26 @@ QVariant StringResult::getResult(Dice::RESULT_TYPE type)
         return QVariant();
     }
 }
+
+QList<Die*>& StringResult::getResultList()
+{
+    m_diceValues.clear();
+    if(!isDigitOnly())
+        return m_diceValues;
+
+    std::for_each(m_value.begin(), m_value.end(),
+                  [this](const QString& str)
+                  {
+                      bool ok= false;
+                      Die* d= new Die();
+                      d->setMaxValue(m_maxValue);
+                      d->insertRollValue(str.toInt(&ok));
+                      insertResult(d);
+                  });
+
+    return m_diceValues;
+}
+
 QString StringResult::toString(bool wl)
 {
     if(wl)

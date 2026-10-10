@@ -4,6 +4,44 @@
 #include "die.h"
 
 #include <QDebug>
+#include <QRandomGenerator>
+
+QStringList getRandomValues(const QStringList& list, int count, bool allowDuplicates)
+{
+    QStringList result;
+
+    if(list.isEmpty() || count <= 0)
+        return result;
+
+    if(allowDuplicates)
+    {
+        // Random selection with replacement
+        for(int i= 0; i < count; ++i)
+        {
+            int index= QRandomGenerator::global()->bounded(list.size());
+            result.append(list.at(index));
+        }
+    }
+    else
+    {
+        // Random selection without replacement
+        if(count > list.size())
+            count= list.size();
+
+        QStringList shuffled= list;
+
+        // Fisher-Yates shuffle
+        for(int i= shuffled.size() - 1; i > 0; --i)
+        {
+            int j= QRandomGenerator::global()->bounded(i + 1);
+            shuffled.swapItemsAt(i, j);
+        }
+
+        result= shuffled.mid(0, count);
+    }
+
+    return result;
+}
 
 ListSetRollNode::ListSetRollNode() : m_diceResult(new DiceResult()), m_stringResult(new StringResult()), m_unique(false)
 {
@@ -49,24 +87,47 @@ void ListSetRollNode::run(ExecutionNode* previous)
         return;
 
     m_result->setPrevious(result);
-    for(quint64 i= 0; i < diceCount; ++i)
+    QStringList rollResult= getRandomValues(m_values, diceCount, !m_unique);
+    /*for(quint64 i= 0; i < diceCount; ++i)
     {
-        QStringList rollResult;
-        Die* die= new Die();
-        computeFacesNumber(die);
-        die->roll();
-        m_diceResult->insertResult(die);
-        getValueFromDie(die, rollResult);
+
+        // Die* die= new Die();
+        // computeFacesNumber(die);
+        // die->roll();
+        // m_diceResult->insertResult(die);
+        // getValueFromDie(die, rollResult);
         for(auto const& str : std::as_const(rollResult))
         {
             m_stringResult->addText(str);
         }
+    }*/
+    for(auto const& str : std::as_const(rollResult))
+    {
+        m_stringResult->addText(str);
     }
     m_stringResult->finished();
 }
 void ListSetRollNode::setListValue(QStringList lirs)
 {
     m_values= lirs;
+
+    std::optional<int> max;
+
+    for(const auto& p : std::as_const(m_values))
+    {
+        bool ok= false;
+        auto numVal= p.toInt(&ok);
+        if(ok)
+        {
+            if(!max.has_value())
+                max= numVal;
+            else
+                max= std::max(numVal, max.value());
+        }
+    }
+
+    if(max.has_value())
+        m_stringResult->setMaxValue(max.value());
 }
 void ListSetRollNode::setUnique(bool u)
 {
@@ -81,7 +142,7 @@ void ListSetRollNode::setRangeList(QList<Range>& ranges)
 {
     m_rangeList= ranges;
 }
-void ListSetRollNode::computeFacesNumber(Die* die)
+/*void ListSetRollNode::computeFacesNumber(Die* die)
 {
     if(m_rangeList.isEmpty())
     {
@@ -173,7 +234,7 @@ void ListSetRollNode::getValueFromDie(Die* die, QStringList& rollResult)
             }
         }
     }
-}
+}*/
 ExecutionNode* ListSetRollNode::getCopy() const
 {
     ListSetRollNode* node= new ListSetRollNode();
