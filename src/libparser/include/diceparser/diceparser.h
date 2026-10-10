@@ -57,7 +57,6 @@ public:
      */
     bool parseLine(QString str, bool allowAlias= true);
     void start();
-    void cleanAll();
 
     // debug
     void writeDownDotTree(const QString& filepath);
@@ -67,7 +66,6 @@ public:
     bool hasIntegerResultNotInFirst() const;
     bool hasDiceResult() const;
     bool hasStringResult() const;
-    bool hasSeparator() const;
 
     // alias management
     const QList<DiceAlias*>& constAliases() const;
@@ -76,8 +74,6 @@ public:
     void insertAlias(DiceAlias*, int);
     QString convertAlias(const QString& cmd) const;
 
-    QStringList allFirstResultAsString(bool& hasAlias);
-    QStringList getAllDiceResult(bool& hasAlias);
     // Accessors
     int startNodeCount() const;
     QList<qreal> scalarResultsFromEachInstruction() const;

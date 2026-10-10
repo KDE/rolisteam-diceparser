@@ -1,5 +1,7 @@
 cmake_minimum_required(VERSION 3.16)
 
+project(libdiceparser)
+
 set(QT_REQUIRED_VERSION "6.2.0")
 set(QT_VERSION_MAJOR "6")
 find_package(Qt${QT_VERSION_MAJOR} ${QT_REQUIRED_VERSION} CONFIG REQUIRED COMPONENTS Core Test Gui Svg)
@@ -101,7 +103,7 @@ else()
   set(HAS_INSTALL ON)
 endif()
 
-IF(STATIC_BUILD)
+IF(STATIC_BUILD OR BUILD_PYTHON)
     add_library(diceparser_static STATIC ${dice_sources} )
     set_target_properties(diceparser_static PROPERTIES OUTPUT_NAME diceparser CLEAN_DIRECT_OUTPUT 1)
     target_include_directories(diceparser_static
@@ -137,8 +139,8 @@ target_include_directories(diceparser_shared
 
 
 target_link_libraries(diceparser_shared PUBLIC Qt${QT_VERSION_MAJOR}::Core Qt${QT_VERSION_MAJOR}::Gui Qt${QT_VERSION_MAJOR}::Svg)
-set_target_properties(diceparser_shared PROPERTIES VERSION ${PROJECT_VERSION})
-set_target_properties(diceparser_shared PROPERTIES SOVERSION 1)
+#set_target_properties(diceparser_shared PROPERTIES VERSION ${PROJECT_VERSION})
+#set_target_properties(diceparser_shared PROPERTIES SOVERSION 1)
 
 
 #include(GNUInstallDirs)
@@ -165,8 +167,8 @@ if(Qt${QT_VERSION_MAJOR}Qml_FOUND)
     set_target_properties(diceparser_qobject PROPERTIES PUBLIC_HEADER "${dice_header_qobject}")
     target_compile_definitions(diceparser_qobject PRIVATE DICEPARSER_QOBJECT_LIBRARY)
     target_link_libraries(diceparser_qobject PUBLIC Qt${QT_VERSION_MAJOR}::Core Qt${QT_VERSION_MAJOR}::Gui Qt${QT_VERSION_MAJOR}::Svg Qt${QT_VERSION_MAJOR}::Qml Qt${QT_VERSION_MAJOR}::Concurrent PRIVATE diceparser_shared)
-    set_target_properties(diceparser_qobject PROPERTIES VERSION ${PROJECT_VERSION})
-    set_target_properties(diceparser_qobject PROPERTIES SOVERSION 1)
+    #set_target_properties(diceparser_qobject PROPERTIES VERSION ${PROJECT_VERSION})
+    #set_target_properties(diceparser_qobject PROPERTIES SOVERSION 1)
 
     target_include_directories(diceparser_qobject
       PRIVATE
@@ -186,5 +188,21 @@ if(Qt${QT_VERSION_MAJOR}Qml_FOUND)
       endif()
 endif()
 
+############################################################################################
 
+IF(BUILD_PYTHON)
+find_package(Python REQUIRED COMPONENTS Interpreter Development.Module)
+find_package(pybind11 CONFIG REQUIRED)
 
+pybind11_add_module(diceparser python/bindings.cpp)
+
+target_link_libraries(diceparser
+    PRIVATE
+        diceparser_static
+)
+
+install(TARGETS diceparser
+    LIBRARY DESTINATION .
+    RUNTIME DESTINATION .
+)
+endif()
