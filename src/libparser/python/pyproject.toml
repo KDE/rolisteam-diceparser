@@ -1,0 +1,16 @@
+[build-system]
+requires = [
+    "scikit-build-core>=0.10",
+    "pybind11>=2.12"
+]
+build-backend = "scikit_build_core.build"
+
+[project]
+name = "diceparser"
+version = "1.0.0"
+description = "Python bindings for DiceParser"
+requires-python = ">=3.9"
+
+[tool.scikit-build]
+cmake.version = ">=3.16"
+

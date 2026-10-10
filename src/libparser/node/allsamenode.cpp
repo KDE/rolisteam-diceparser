@@ -1,3 +1,5 @@
+// Copyright (C) 2026 Renaud Guezennec
+// SPDX-License-Identifier: GPL-3.0-or-later
 #include "allsamenode.h"
 
 AllSameNode::AllSameNode() : ExecutionNode("%1 [label=\"AllSameNode\"]"), m_diceResult(new DiceResult())

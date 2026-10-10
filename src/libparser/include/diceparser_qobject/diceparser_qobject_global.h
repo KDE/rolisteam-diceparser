@@ -1,3 +1,5 @@
+// Copyright (C) 2026 Renaud Guezennec
+// SPDX-License-Identifier: GPL-3.0-or-later
 #ifndef DICEPARSER_QOBJECT_GLOBAL_H
 #define DICEPARSER_QOBJECT_GLOBAL_H
 

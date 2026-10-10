@@ -1,3 +1,5 @@
+// Copyright (C) 2026 Renaud Guezennec
+// SPDX-License-Identifier: GPL-3.0-or-later
 #include "explodedicenode.h"
 #include "booleancondition.h"
 #include "diceparser/parsingtoolbox.h"
