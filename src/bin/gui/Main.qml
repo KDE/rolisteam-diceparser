@@ -8,8 +8,8 @@ import views
 
 ApplicationWindow {
     id: window
-    width: 640
-    height: 480
+    width: 1020
+    height: 680
     minimumWidth: 200
     minimumHeight: 250
     visible: true
@@ -28,7 +28,7 @@ ApplicationWindow {
         implicitWidth: 4
         implicitHeight: 4
         color: handleDelegate.pressed ? "#black"
-            : (handleDelegate.hovered? Qt.lighter("#888888", 1.1) : "#888888")
+                                      : (handleDelegate.hovered? Qt.lighter("#888888", 1.1) : "#888888")
 
         containmentMask: Item {
             x: handleDelegate.vertical ? 0 : (handleDelegate.width - width) / 2
@@ -137,11 +137,47 @@ ApplicationWindow {
                     }
                 }
 
-                ScrollView {
-                    TextArea {
-                        text: DiceParserController.result
+
+                    ColumnLayout {
+                        SplitView.fillWidth: true
+                        SplitView.fillHeight: true
+                        TabBar {
+                            id: tabBar
+                            Layout.fillWidth: true
+                            currentIndex: 0
+                            TabButton {
+                                text: qsTr("Result")
+                            }
+                            TabButton {
+                                text: qsTr("Alias")
+                            }
+                            TabButton {
+                                text: qsTr("Card")
+                            }
+                        }
+                        StackLayout {
+                            currentIndex: tabBar.currentIndex
+                            Layout.fillWidth: true
+                            Layout.fillHeight: true
+                            TextArea {
+                                text: DiceParserController.result
+                                Layout.fillWidth: true
+                                Layout.fillHeight: true
+                            }
+                            AliasEdit {
+                                Layout.fillWidth: true
+                                Layout.fillHeight: true
+                            }
+                            ScrollView {
+                                TextArea {
+                                    text: DiceParserController.deckData
+                                    Layout.fillWidth: true
+                                    Layout.fillHeight: true
+                                }
+                            }
+                        }
                     }
-                }
+
             }
         }
     }

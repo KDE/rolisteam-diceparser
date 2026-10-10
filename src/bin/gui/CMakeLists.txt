@@ -15,12 +15,15 @@ qt_add_executable(diceUI
     main.cpp
     resultmodel.cpp
     resultmodel.h
+    aliasmodel.h
+    aliasmodel.cpp
 )
 
 qt_add_qml_module(diceUI
     URI views
     QML_FILES
         Main.qml
+        AliasEdit.qml
     SOURCES diceparsercontroller.h diceparsercontroller.cpp
     SOURCES diceimageviewer.h diceimageviewer.cpp
 )
