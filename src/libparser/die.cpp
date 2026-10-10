@@ -7,21 +7,42 @@
 #include <QUuid>
 #include <algorithm>
 #include <array>
+#include <thread>
 
-void Die::buildSeed()
+namespace
 {
-    static bool init= false;
-    if(init)
-        return;
-    std::array<int, std::mt19937::state_size> seed_data;
-    std::random_device r;
-    std::generate_n(seed_data.data(), seed_data.size(), std::ref(r));
-    std::seed_seq seq(std::begin(seed_data), std::end(seed_data));
-    s_rng= std::mt19937(seq);
-    init= true;
-}
+std::mt19937_64 buildSeed()
+{
+    std::random_device rd;
 
-std::mt19937 Die::s_rng;
+    // Gather several independent-ish sources of entropy.
+    std::array<std::uint64_t, 8> seedData{};
+
+    for(auto& value : seedData)
+    {
+        value= (static_cast<std::uint64_t>(rd()) << 32) ^ static_cast<std::uint64_t>(rd());
+    }
+
+    // Mix in time and thread information.
+    const auto now= static_cast<std::uint64_t>(std::chrono::high_resolution_clock::now().time_since_epoch().count());
+
+    const auto threadId= std::hash<std::thread::id>{}(std::this_thread::get_id());
+
+    seedData[0]^= now;
+    seedData[1]^= static_cast<std::uint64_t>(threadId);
+
+    std::seed_seq seq(seedData.begin(), seedData.end());
+
+    std::array<std::uint32_t, std::mt19937_64::state_size> seeds{};
+    seq.generate(seeds.begin(), seeds.end());
+
+    std::seed_seq finalSeq(seeds.begin(), seeds.end());
+
+    return std::mt19937_64(finalSeq);
+}
+} // namespace
+
+std::mt19937_64 Die::s_rng= buildSeed();
 
 Die::Die()
     : m_uuid(QUuid::createUuid().toString(QUuid::WithoutBraces))
