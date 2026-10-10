@@ -34,7 +34,14 @@ void CountExecuteNode::run(ExecutionNode* previous)
     {
         m_result->setPrevious(previousResult);
         qint64 sum= 0;
-        std::function<void(Die*, qint64)> f= [&sum](const Die*, qint64 score) { sum+= score; };
+        std::function<void(const ValidatorResult result, Result* origin)> f
+            = [&sum](const ValidatorResult result, Result* origin)
+        {
+            for(auto const& d : result.validDice())
+            {
+                sum+= d.second;
+            }
+        };
         m_validatorList->validResult(previousResult, true, true, f);
         m_scalarResult->setValue(sum);
     }

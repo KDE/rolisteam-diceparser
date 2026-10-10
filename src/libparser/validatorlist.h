@@ -29,25 +29,15 @@ public:
     void setAllTrue(bool allTrue);
     bool allTrue() const;
 
+    Dice::ConditionType conditionType(){return m_conditionType;};
+    void setConditionType(Dice::ConditionType type){m_conditionType = type;};
+
     bool contains(Die* die);
 
 private:
     std::vector<std::pair<Die*, qint64>> m_validDice;
+    Dice::ConditionType m_conditionType= Dice::OnEach;
     bool m_allTrue= false;
-
-    /*friend bool operator>(const ValidatorResult& a, const ValidatorResult& b)
-    {
-        if(a.m_validDice.size() > b.m_validDice.size())
-            return true;
-        if(a.m_validDice.size() == b.m_validDice.size())
-        {
-            if(!a.m_allTrue && b.m_allTrue)
-                return true;
-            else
-                return false;
-        }
-        return false;
-    }*/
 };
 /**
  * @brief The BooleanCondition class is a Validator class checking validity from logic expression.
@@ -70,7 +60,7 @@ public:
 
     virtual ValidatorList* getCopy() const;
 
-    void validResult(Result* result, bool recursive, bool unlight, std::function<void(Die*, qint64)> functor) const;
+    void validResult(Result* result, bool recursive, bool unlight, std::function<void (const ValidatorResult, Result *)> functor) const;
 
     const QList<Validator*>& validators() const;
 

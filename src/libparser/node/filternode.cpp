@@ -32,13 +32,17 @@ void FilterNode::run(ExecutionNode* previous)
         return;
 
     QList<Die*> diceList2;
-    std::function<void(Die*, qint64)> f= [&diceList2](Die* die, qint64)
+    std::function<void(const ValidatorResult result, Result* origin)> f
+        = [&diceList2](const ValidatorResult result, Result* origin)
     {
-        if(die == nullptr)
-            return;
-        Die* tmpdie= new Die(*die);
-        diceList2.append(tmpdie);
-        die->displayed();
+        for(auto const& die : result.validDice())
+        {
+            if(die.first == nullptr)
+                return;
+            Die* tmpdie= new Die(*die.first);
+            diceList2.append(tmpdie);
+            die.first->displayed();
+        }
     };
     m_validatorList->validResult(previousDiceResult, true, true, f);
 

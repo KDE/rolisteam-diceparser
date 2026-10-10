@@ -82,37 +82,46 @@ void ExplodeDiceNode::run(ExecutionNode* previous)
     int explodeRounds= 0;
 
     bool hasExploded= false;
-    std::function<void(Die*, qint64)> f= [&hasExploded, this, limit](Die* die, qint64)
+    std::function<void(const ValidatorResult result, Result* origin)> f
+        = [&hasExploded, this, limit](const ValidatorResult result, Result* origin)
     {
-        static QHash<Die*, qint64> explodePerDice;
-        auto validity
-            = m_validatorList->isValidRangeSize(std::make_pair<qint64, qint64>(die->getBase(), die->getMaxValue()));
-        isValid(Dice::CONDITION_STATE::ALWAYSTRUE == validity && !m_limit, Dice::ERROR_CODE::ENDLESS_LOOP_ERROR,
-                QObject::tr("Condition (%1) cause an endless loop with this dice: %2")
-                    .arg(toString(true))
-                    .arg(QStringLiteral("d[%1,%2]")
-                             .arg(static_cast<int>(die->getBase()))
-                             .arg(static_cast<int>(die->getMaxValue()))));
-
-        isValid(die->getBase() > die->getMaxValue(), Dice::ERROR_CODE::ENDLESS_LOOP_ERROR,
-                QObject::tr("Condition (%1) cause an endless loop with dice: %2")
-                    .arg(toString(true))
-                    .arg(QStringLiteral("d[%1,%2]")
-                             .arg(static_cast<int>(die->getBase()))
-                             .arg(static_cast<int>(die->getMaxValue()))));
-
-        hasExploded= true;
-        if(limit >= 0)
+        for(auto const& d : result.validDice())
         {
-            auto& d= explodePerDice[die];
-            if(d == limit)
+            auto die= d.first;
+
+            if(!die)
+                continue;
+
+            static QHash<Die*, qint64> explodePerDice;
+            auto validity
+                = m_validatorList->isValidRangeSize(std::make_pair<qint64, qint64>(die->getBase(), die->getMaxValue()));
+            isValid(Dice::CONDITION_STATE::ALWAYSTRUE == validity && !m_limit, Dice::ERROR_CODE::ENDLESS_LOOP_ERROR,
+                    QObject::tr("Condition (%1) cause an endless loop with this dice: %2")
+                        .arg(toString(true))
+                        .arg(QStringLiteral("d[%1,%2]")
+                                 .arg(static_cast<int>(die->getBase()))
+                                 .arg(static_cast<int>(die->getMaxValue()))));
+
+            isValid(die->getBase() > die->getMaxValue(), Dice::ERROR_CODE::ENDLESS_LOOP_ERROR,
+                    QObject::tr("Condition (%1) cause an endless loop with dice: %2")
+                        .arg(toString(true))
+                        .arg(QStringLiteral("d[%1,%2]")
+                                 .arg(static_cast<int>(die->getBase()))
+                                 .arg(static_cast<int>(die->getMaxValue()))));
+
+            hasExploded= true;
+            if(limit >= 0)
             {
-                hasExploded= false;
-                return;
+                auto& d= explodePerDice[die];
+                if(d == limit)
+                {
+                    hasExploded= false;
+                    return;
+                }
+                ++d;
             }
-            ++d;
+            die->roll(true);
         }
-        die->roll(true);
     };
     do
     {

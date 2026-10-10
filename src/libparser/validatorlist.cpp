@@ -269,12 +269,13 @@ void ValidatorList::setValidators(const QList<Validator*>& valids)
 }
 
 void ValidatorList::validResult(Result* result, bool recursive, bool unlight,
-                                std::function<void(Die*, qint64)> functor) const
+                                std::function<void(const ValidatorResult result, Result* origin)> functor) const
 {
     std::vector<ValidatorResult> validityData;
     for(auto& validator : m_validatorList)
     {
         ValidatorResult validResult;
+        validResult.setConditionType(validator->getConditionType());
         switch(validator->getConditionType())
         {
         case Dice::OnScalar:
@@ -289,17 +290,17 @@ void ValidatorList::validResult(Result* result, bool recursive, bool unlight,
                 if(nullptr == diceResult)
                     break;
 
-                if(m_validatorList.size() > 1)
+                /*if(m_validatorList.size() > 1)
+                {*/
+                for(auto const& die : std::as_const(diceResult->getResultList()))
                 {
-                    for(auto const& die : std::as_const(diceResult->getResultList()))
-                    {
-                        validResult.appendValidDice(die, die->getValue());
-                    }
+                    validResult.appendValidDice(die, die->getValue());
                 }
+                /*}
                 else
                 {
                     validResult.appendValidDice(new Die(die), die.getValue());
-                }
+                }*/
             }
         }
         break;
@@ -339,8 +340,7 @@ void ValidatorList::validResult(Result* result, bool recursive, bool unlight,
             if(nullptr == diceResult)
                 break;
             auto diceList= diceResult->getResultList();
-            auto all= std::all_of(diceList.begin(), diceList.end(),
-                                  [validator, recursive, unlight](Die* die)
+            auto all= std::all_of(diceList.begin(), diceList.end(), [validator, recursive, unlight](Die* die)
                                   { return validator->hasValid(die, recursive, unlight); });
             if(all)
             {
@@ -358,8 +358,7 @@ void ValidatorList::validResult(Result* result, bool recursive, bool unlight,
             if(nullptr == diceResult)
                 break;
             auto diceList= diceResult->getResultList();
-            auto any= std::any_of(diceList.begin(), diceList.end(),
-                                  [validator, recursive, unlight](Die* die)
+            auto any= std::any_of(diceList.begin(), diceList.end(), [validator, recursive, unlight](Die* die)
                                   { return validator->hasValid(die, recursive, unlight); });
             if(any)
             {
@@ -419,15 +418,15 @@ void ValidatorList::validResult(Result* result, bool recursive, bool unlight,
             return;
         auto diceList= diceResult->getResultList();
         std::transform(diceList.begin(), diceList.end(), std::back_inserter(finalResult.validDiceRef()),
-                       [](Die* die) {
-                           return std::pair<Die*, qint64>({die, 0});
-                       });
+                       [](Die* die) { return std::pair<Die*, qint64>({die, 0}); });
     }
 
-    for(auto die : finalResult.validDice())
+    functor(finalResult, result);
+
+    /*/-for(auto die : finalResult.validDice())
     {
         functor(die.first, die.second);
-    }
+    }*/
 }
 
 ValidatorList* ValidatorList::getCopy() const

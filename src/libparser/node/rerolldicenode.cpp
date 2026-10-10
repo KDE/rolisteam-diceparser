@@ -87,7 +87,22 @@ void RerollDiceNode::run(ExecutionNode* previous)
     QList<Die*>& list= m_diceResult->getResultList();
     QList<Die*> toRemove;
 
-    for(int i= 0; i < list.size(); ++i)
+    m_validatorList->validResult(m_diceResult, false, false,
+                                 [this](const ValidatorResult result, Result* origin)
+                                 {
+                                     for(auto const& d : result.validDice())
+                                     {
+                                         auto die= d.first;
+
+                                         if(!die)
+                                             continue;
+
+                                         auto t= die->getValue();
+                                         die->roll(m_adding);
+                                     }
+                                 });
+
+    /*for(int i= 0; i < list.size(); ++i)
     {
         auto die= list[i];
         if(!die)
@@ -107,14 +122,7 @@ void RerollDiceNode::run(ExecutionNode* previous)
             continue;
         }
 
-        // Safety cap: a reroll/keep without a guaranteed-terminating condition
-        // is bounded only by the random rolls (and the instruction branch can
-        // even append dice), so an unlucky streak can run for a very long time.
-        // Cap the number of rerolls per die and report an error instead of
-        // hanging. No legitimate command needs anywhere near this many.
-        constexpr int kMaxRerolls= 10000;
-        int rerollCount= 0;
-        while(m_validatorList->hasValid(die, false) && !finished)
+        while(m_validatorList->hasValid(die, scalar, false) && !finished)
         {
             if(++rerollCount > kMaxRerolls)
             {
@@ -151,7 +159,7 @@ void RerollDiceNode::run(ExecutionNode* previous)
     for(auto die : toRemove)
     {
         list.removeOne(die);
-    }
+    }*/
 }
 void RerollDiceNode::setValidatorList(ValidatorList* val)
 {
