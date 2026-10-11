@@ -14,10 +14,15 @@ Q_LOGGING_CATEGORY(DiceCat, "DiceParser")
 void mergeResultsAsAND(const ValidatorResult& diceList, ValidatorResult& result)
 {
     ValidatorResult val;
-    for(auto dice : diceList.validDice())
+    for(auto const& dice : diceList.validDice())
     {
         if(result.contains(dice.first) || diceList.allTrue())
             val.appendValidDice(dice.first, dice.second);
+    }
+    for(const auto& text : diceList.validString())
+    {
+        if(result.contains(text.first) || diceList.allTrue())
+            val.appendValidString(text.first, text.second);
     }
     result= val;
     result.setAllTrue(diceList.allTrue() && result.allTrue());
@@ -26,10 +31,15 @@ void mergeResultsAsAND(const ValidatorResult& diceList, ValidatorResult& result)
 void mergeResultsAsExeclusiveOR(const ValidatorResult& diceList, ValidatorResult& result)
 {
     ValidatorResult val;
-    for(auto dice : diceList.validDice())
+    for(const auto& dice : diceList.validDice())
     {
         if(!result.contains(dice.first))
             val.appendValidDice(dice.first, dice.second);
+    }
+    for(const auto& text : diceList.validString())
+    {
+        if(result.contains(text.first))
+            val.appendValidString(text.first, text.second);
     }
     result= val;
     result.setAllTrue(diceList.allTrue() ^ result.allTrue());
@@ -393,15 +403,23 @@ void ValidatorList::validResult(Result* result, bool recursive, bool unlight,
     if(validityData.empty())
         return;
 
+    if(validityData.size() == 1)
+    {
+        functor(validityData.at(0), result);
+        return;
+    }
+
     int i= 0;
     ValidatorResult finalResult;
 
     for(const auto& vec : validityData)
     {
         auto diceList= vec.validDice();
+        auto stringList= vec.validString();
         if(i == 0)
         {
             std::copy(diceList.begin(), diceList.end(), std::back_inserter(finalResult.validDiceRef()));
+            std::copy(stringList.begin(), stringList.end(), std::back_inserter(finalResult.validStringRef()));
         }
         else
         {
@@ -414,6 +432,7 @@ void ValidatorList::validResult(Result* result, bool recursive, bool unlight,
             {
             case Dice::LogicOperation::OR:
                 std::copy(diceList.begin(), diceList.end(), std::back_inserter(finalResult.validDiceRef()));
+                std::copy(stringList.begin(), stringList.end(), std::back_inserter(finalResult.validStringRef()));
                 break;
             case Dice::LogicOperation::AND:
                 mergeResultsAsAND(vec, finalResult);

@@ -48,7 +48,7 @@ bool DiceParser::parseLine(QString str, bool allowAlias)
     if(allowAlias)
     {
         str= m_parsingToolbox->convertAlias(str);
-        qDebug() << "cmd after convert:" << str;
+        // qDebug() << "cmd after convert:" << str;
     }
     m_parsingToolbox->clearUp();
     m_command= str;

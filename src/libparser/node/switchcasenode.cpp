@@ -27,85 +27,142 @@ void SwitchCaseNode::run(ExecutionNode* previous)
     auto previousResult= previous->getResult();
     m_result->setPrevious(previousResult);
 
-    if(isValid(!previousResult
-                   || (!previousResult->hasResultOfType(Dice::RESULT_TYPE::SCALAR)
-                       && !previousResult->hasResultOfType(Dice::RESULT_TYPE::DICE_LIST)),
-               Dice::ERROR_CODE::NO_VALID_RESULT, tr("No scalar or dice result before Switch/Case operator")))
-        return;
-
-    auto diceResult= dynamic_cast<DiceResult*>(previousResult);
-
     QStringList finalResultList;
-    if(diceResult)
-    {
-        for(auto die : diceResult->getResultList())
-        {
-            QStringList resultList;
-            for(auto const& info : std::as_const(m_branchList))
-            {
-                if(m_stopAtFirst && !resultList.isEmpty())
-                    break;
-                if(info->validatorList)
-                {
-                    if(info->validatorList->hasValid(die, true))
-                    {
-                        auto lastNode= ParsingToolBox::getLeafNode(info->node);
-                        if(lastNode && lastNode->getResult())
-                        {
-                            resultList << lastNode->getResult()->getStringResult();
-                        }
-                    }
-                }
-                else if(resultList.isEmpty())
-                {
-                    info->node->execute(m_previousNode);
-                    auto lastNode= ParsingToolBox::getLeafNode(info->node);
-                    if(lastNode && lastNode->getResult())
-                    {
-                        resultList << lastNode->getResult()->getStringResult();
-                    }
-                    else
-                        resultList << QString();
-                }
-            }
-            finalResultList << resultList;
-        }
-    }
-    else
-    {
-        auto scalar= previousResult->getResult(Dice::RESULT_TYPE::SCALAR).toReal();
-        for(auto const& info : std::as_const(m_branchList))
-        {
-            if(m_stopAtFirst && !finalResultList.isEmpty())
-                break;
+    int index= 0;
 
-            if(info->validatorList)
+    std::function<void(ValidatorResult, Result*)> func= [&finalResultList, &index, this](ValidatorResult d, Result* r)
+    {
+        // string result
+        for(const auto& p : d.validString())
+        {
+            if(p.second > 0)
             {
-                auto die= std::make_unique<Die>();
-                die->insertRollValue(scalar);
-                if(info->validatorList->hasValid(die.get(), true))
-                {
-                    auto lastNode= ParsingToolBox::getLeafNode(info->node);
-                    if(lastNode && lastNode->getResult())
-                    {
-                        finalResultList << lastNode->getResult()->getStringResult();
-                    }
-                }
-            }
-            else if(finalResultList.isEmpty())
-            {
-                info->node->execute(m_previousNode);
+                auto const& info= m_branchList[index];
                 auto lastNode= ParsingToolBox::getLeafNode(info->node);
                 if(lastNode && lastNode->getResult())
                 {
                     finalResultList << lastNode->getResult()->getStringResult();
                 }
-                else
-                    finalResultList << QString();
             }
         }
+        // dice result
+        for(const auto& d : d.validDice())
+        {
+            if(d.second > 0)
+            {
+                auto const& info= m_branchList[index];
+                auto lastNode= ParsingToolBox::getLeafNode(info->node);
+                if(lastNode && lastNode->getResult())
+                {
+                    finalResultList << lastNode->getResult()->getStringResult();
+                }
+            }
+        }
+    };
+    for(auto const& info : std::as_const(m_branchList))
+    {
+        qDebug() << info->validatorList;
+        if(m_stopAtFirst && !finalResultList.isEmpty())
+            break;
+        if(info->validatorList)
+            info->validatorList->validResult(previousResult, false, true, func);
+
+        else if(finalResultList.isEmpty())
+        {
+            info->node->execute(m_previousNode);
+            auto lastNode= ParsingToolBox::getLeafNode(info->node);
+            if(lastNode && lastNode->getResult())
+            {
+                finalResultList << lastNode->getResult()->getStringResult();
+            }
+            else
+                finalResultList << QString();
+        }
+
+        ++index;
     }
 
+    /*if(!isValid(!previousResult
+                   || (!previousResult->hasResultOfType(Dice::RESULT_TYPE::SCALAR)
+                       && !previousResult->hasResultOfType(Dice::RESULT_TYPE::DICE_LIST)),
+               Dice::ERROR_CODE::NO_VALID_RESULT, tr("No scalar or dice result before Switch/Case operator")))
+    {
+
+        auto diceResult= dynamic_cast<DiceResult*>(previousResult);
+
+        QStringList finalResultList;
+        if(diceResult)
+        {
+            for(auto die : diceResult->getResultList())
+            {
+                QStringList resultList;
+                for(auto const& info : std::as_const(m_branchList))
+                {
+                    if(m_stopAtFirst && !resultList.isEmpty())
+                        break;
+                    if(info->validatorList)
+                    {
+                        if(info->validatorList->hasValid(die, true))
+                        {
+                            auto lastNode= ParsingToolBox::getLeafNode(info->node);
+                            if(lastNode && lastNode->getResult())
+                            {
+                                resultList << lastNode->getResult()->getStringResult();
+                            }
+                        }
+                    }
+                    else if(resultList.isEmpty())
+                    {
+                        info->node->execute(m_previousNode);
+                        auto lastNode= ParsingToolBox::getLeafNode(info->node);
+                        if(lastNode && lastNode->getResult())
+                        {
+                            resultList << lastNode->getResult()->getStringResult();
+                        }
+                        else
+                            resultList << QString();
+                    }
+                }
+                finalResultList << resultList;
+            }
+        }
+        else
+        {
+            auto scalar= previousResult->getResult(Dice::RESULT_TYPE::SCALAR).toReal();
+            for(auto const& info : std::as_const(m_branchList))
+            {
+                if(m_stopAtFirst && !finalResultList.isEmpty())
+                    break;
+
+                if(info->validatorList)
+                {
+                    auto die= std::make_unique<Die>();
+                    die->insertRollValue(scalar);
+                    if(info->validatorList->hasValid(die.get(), true))
+                    {
+                        auto lastNode= ParsingToolBox::getLeafNode(info->node);
+                        if(lastNode && lastNode->getResult())
+                        {
+                            finalResultList << lastNode->getResult()->getStringResult();
+                        }
+                    }
+                }
+                else if(finalResultList.isEmpty())
+                {
+                    info->node->execute(m_previousNode);
+                    auto lastNode= ParsingToolBox::getLeafNode(info->node);
+                    if(lastNode && lastNode->getResult())
+                    {
+                        finalResultList << lastNode->getResult()->getStringResult();
+                    }
+                    else
+                        finalResultList << QString();
+                }
+            }
+        }
+    }*/
+
+    qDebug() << "after loop and lambda";
     for(auto const& str : std::as_const(finalResultList))
         m_stringResult->addText(str);
 
