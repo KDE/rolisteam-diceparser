@@ -15,9 +15,9 @@ public:
     virtual ~OperationCondition() override;
 
     virtual qint64 hasValid(Die* b, bool recursive, bool unhighlight= false) const override;
+    //ValidatorResult hasValidResult(Result *r, bool recursive, bool unhighlight) const override;
 
     void setOperator(Dice::ConditionOperator m);
-    // void setValue(qint64);
     void setValueNode(ExecutionNode* node);
     QString toString() override;
 
@@ -38,6 +38,8 @@ private:
     BooleanCondition* m_boolean= nullptr;
     // qint64 m_value;
     ExecutionNode* m_value= nullptr;
+
+    // Validator interface
 };
 
 #endif // OPERATIONCONDITION_H

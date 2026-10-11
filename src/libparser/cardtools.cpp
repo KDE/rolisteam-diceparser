@@ -29,6 +29,12 @@ bool insert(int index, const QStringList& cards, CardResult& result)
     return true;
 }
 
+void reset(CardResult& result)
+{
+    auto origin= CardResult::originDeck();
+    result.setCards(origin);
+}
+
 void cut(int index, CardResult& result)
 {
     auto list= result.deck();

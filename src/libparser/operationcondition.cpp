@@ -2,6 +2,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #include "operationcondition.h"
 
+#include "utils.h"
+
 OperationCondition::OperationCondition()
     : m_operator(Dice::ConditionOperator::Modulo), m_boolean(nullptr), m_value(nullptr)
 {
@@ -69,6 +71,96 @@ qint64 OperationCondition::hasValid(Die* b, bool recursive, bool unhighlight) co
 
     return sum;
 }
+
+/*ValidatorResult OperationCondition::hasValidResult(Result* result, bool recursive, bool unhighlight) const
+{
+    if(!result)
+        return {};
+
+    ValidatorResult res;
+
+    switch(getConditionType())
+    {
+    case Dice::OnEach:
+    {
+        DiceResult* diceResult= Dice::Utils::getDiceResult(result);
+        if(nullptr == diceResult)
+            break;
+        for(auto const& die : std::as_const(diceResult->getResultList()))
+        {
+            auto score= hasValid(die, recursive, unhighlight);
+            if(score)
+            {
+                res.appendValidDice(die, score);
+            }
+        }
+    }
+    break;
+    case Dice::OnEachValue:
+    {
+        DiceResult* diceResult= Dice::Utils::getDiceResult(result);
+        if(nullptr == diceResult)
+            break;
+        for(auto const& die : std::as_const(diceResult->getResultList()))
+        {
+            auto score= hasValid(die, true, unhighlight);
+            if(score)
+            {
+                res.appendValidDice(die, score);
+            }
+        }
+    }
+    break;
+    case Dice::OneOfThem:
+    {
+        DiceResult* diceResult= Dice::Utils::getDiceResult(result);
+        if(nullptr == diceResult)
+            break;
+        auto diceList= diceResult->getResultList();
+        auto any= std::any_of(diceList.begin(), diceList.end(), [this, recursive, unhighlight](Die* die)
+                              { return hasValid(die, recursive, unhighlight); });
+        if(any)
+        {
+            res.setAllTrue(true);
+            Dice::Utils::validDiceList(diceResult->getResultList(), res);
+        }
+    }
+    break;
+    case Dice::AllOfThem:
+    {
+        DiceResult* diceResult= Dice::Utils::getDiceResult(result);
+        if(nullptr == diceResult)
+            break;
+        auto diceList= diceResult->getResultList();
+        auto all= std::all_of(diceList.begin(), diceList.end(), [this, recursive, unhighlight](Die* die)
+                              { return hasValid(die, recursive, unhighlight); });
+        if(all)
+        {
+            res.setAllTrue(true);
+            Dice::Utils::validDiceList(diceResult->getResultList(), res);
+        }
+    }
+    break;
+    case Dice::OnScalar:
+    {
+        Die die;
+        auto scalar= result->getResult(Dice::RESULT_TYPE::SCALAR).toInt();
+        die.insertRollValue(scalar);
+        if(hasValid(&die, recursive, unhighlight))
+        {
+            res.setAllTrue(true);
+            DiceResult* diceResult= Dice::Utils::getDiceResult(result);
+            if(nullptr == diceResult)
+                break;
+
+            Dice::Utils::validDiceList(diceResult->getResultList(), res);
+        }
+    }
+    break;
+    }
+
+    return res;
+}*/
 
 void OperationCondition::setOperator(Dice::ConditionOperator m)
 {

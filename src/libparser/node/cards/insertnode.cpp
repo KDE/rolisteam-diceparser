@@ -5,24 +5,28 @@
 
 #include <QRandomGenerator>
 
-InsertNode::InsertNode() : ExecutionNode("%1 [label=\"InsertNode\"]"), m_cardResult(new CardResult)
-{
-    m_result= m_cardResult;
-}
+InsertNode::InsertNode() : AbstractCardNode("%1 [label=\"InsertNode\"]") {}
 
 void InsertNode::run(ExecutionNode* previous)
 {
     m_previousNode= previous;
     if(isValid(!m_previousNode, Dice::ERROR_CODE::NO_PREVIOUS_ERROR, tr("No valid previous node")))
         return;
-    auto previous_result= dynamic_cast<CardResult*>(m_previousNode->getResult());
+    auto previous_result= m_previousNode->getResult();
     if(isValid(!previous_result, Dice::ERROR_CODE::NO_VALID_RESULT, tr("No card result")))
         return;
 
     m_result->setPrevious(previous_result);
 
-    m_cardResult->setCards(previous_result->cards());
-    m_cardResult->setDeck(previous_result->deck());
+    auto cardData= previous_result->getResult(Dice::RESULT_TYPE::STRING).toString().split(",");
+
+    auto previous_card_result= getPreviousCardResult(previous);
+
+    if(previous_card_result)
+    {
+        m_cardResult->setCards(previous_card_result->cards());
+        m_cardResult->setDeck(previous_card_result->deck());
+    }
 
     int p= 0;
     auto cardCount= m_cardResult->deckCount();

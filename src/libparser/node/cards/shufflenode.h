@@ -7,8 +7,6 @@
 #include "abstractcardnode.h"
 #include "diceparser/diceparserhelper.h"
 
-#include "result/cardresult.h"
-
 class ShuffleNode : public AbstractCardNode
 {
 public:

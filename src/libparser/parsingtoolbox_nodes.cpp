@@ -351,7 +351,6 @@ bool ParsingToolBox::readOption(QString& str, ExecutionNode* previous) //,
                     nodeK->setDiceKeepNumber(value);
 
                     node->setNextNode(nodeK);
-                    node= nodeK;
                     found= true;
                 }
             }
@@ -900,6 +899,17 @@ bool ParsingToolBox::buildShuffleCard(QString& str, ExecutionNode*& node)
     return true;
 }
 
+bool ParsingToolBox::buildResetCard(QString& str, ExecutionNode*& node)
+{
+    ExecutionNode* node2= nullptr;
+    buildCardSelectOperator(str, node2);
+
+    auto reset= new ResetDeck();
+    reset->setSelectCardDeckNode(node2);
+    node= reset;
+    return true;
+}
+
 bool ParsingToolBox::buildCutCardDeck(QString& str, ExecutionNode*& node)
 {
     ExecutionNode* node2= nullptr;
@@ -908,6 +918,17 @@ bool ParsingToolBox::buildCutCardDeck(QString& str, ExecutionNode*& node)
     auto shuffleNode= new CutNode();
     shuffleNode->setSelectCardDeckNode(node2);
     node= shuffleNode;
+    return true;
+}
+
+bool ParsingToolBox::buildInsertCard(QString& str, ExecutionNode*& node)
+{
+    ExecutionNode* node2= nullptr;
+    buildCardSelectOperator(str, node2);
+
+    auto insertNode= new InsertNode();
+    insertNode->setSelectCardDeckNode(node2);
+    node= insertNode;
     return true;
 }
 
@@ -930,12 +951,11 @@ bool ParsingToolBox::readCard(QString& str, ExecutionNode*& node)
     case CardShuffle:
         return buildShuffleCard(str, node);
     case CardInsert:
-        break;
+        return buildInsertCard(str, node);
     case CardReset:
-        break;
+        return buildResetCard(str, node);
     case CardCut:
         return buildCutCardDeck(str, node);
-        break;
     }
     return false;
 }
