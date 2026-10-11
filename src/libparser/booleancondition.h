@@ -18,6 +18,7 @@ public:
     virtual ~BooleanCondition() override;
 
     virtual qint64 hasValid(Die* b, bool recursive, bool unhighlight= false) const override;
+    virtual ValidatorResult hasValidResult(Result* r, bool recursive, bool unhighlight) const override;
 
     void setOperator(Dice::CompareOperator m);
     void setValueNode(ExecutionNode*);
@@ -31,6 +32,7 @@ public:
     virtual Validator* getCopy() const override;
 
     qint64 valueToScalar() const;
+    QVariant getValueResult(Dice::RESULT_TYPE& type) const;
 
 private:
     Dice::CompareOperator m_operator;

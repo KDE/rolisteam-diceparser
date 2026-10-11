@@ -2,6 +2,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #include "range.h"
 
+#include "result.h"
+
 Range::Range() : m_hasEnd(false), m_hasStart(false), m_emptyRange(false) {}
 void Range::setValue(qint64 s, qint64 e)
 {
@@ -15,6 +17,7 @@ void Range::setValue(qint64 s, qint64 e)
 qint64 Range::hasValid(Die* m, bool recursive, bool unhighlight) const
 {
     qint64 result= 0;
+
     if(recursive)
     {
         for(qint64& value : m->getListValue())
@@ -35,6 +38,7 @@ qint64 Range::hasValid(Die* m, bool recursive, bool unhighlight) const
     }
     return result;
 }
+
 QString Range::toString()
 {
     return QStringLiteral("[%1-%2]").arg(m_start).arg(m_end);

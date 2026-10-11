@@ -36,6 +36,7 @@ private:
     bool m_hasEnd;
     bool m_hasStart;
     bool m_emptyRange;
+
 };
 
 #endif // RANGE_H

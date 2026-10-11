@@ -271,7 +271,9 @@ private:
     bool buildListOperator(QString& str, ExecutionNode*& node);
     bool buildCardSelectOperator(QString& str, ExecutionNode*& node);
     bool buildCardDrawOperator(QString& str, ExecutionNode*& node);
+    bool buildInsertCard(QString& str, ExecutionNode*& node);
     bool buildShuffleCard(QString& str, ExecutionNode*& node);
+    bool buildResetCard(QString& str, ExecutionNode*& node);
     bool buildCutCardDeck(QString& str, ExecutionNode*& node);
 
 private:

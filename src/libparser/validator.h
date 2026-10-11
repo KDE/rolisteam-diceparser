@@ -6,9 +6,12 @@
 #include <diceparser/diceparserhelper.h>
 
 #include "die.h"
+#include "validatorlist.h"
+
 #include <QString>
 #include <Qt>
 #include <set>
+class Result;
 /**
  * @brief The Validator class is an abstract class for checking the validity of dice for some
  * operator.
@@ -33,6 +36,7 @@ public:
      * @return
      */
     virtual qint64 hasValid(Die* b, bool recursive, bool unlight= false) const= 0;
+    virtual ValidatorResult hasValidResult(Result* r, bool recursive, bool unhighlight) const;
     /**
      * @brief toString
      * @return

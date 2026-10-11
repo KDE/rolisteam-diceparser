@@ -94,6 +94,30 @@ bool ValidatorResult::contains(Die* die)
     return it != m_validDice.end();
 }
 
+bool ValidatorResult::contains(const QString& text)
+{
+    auto it= std::find_if(m_validString.begin(), m_validString.end(),
+                          [text](const std::pair<QString, qint64>& pair) { return pair.first == text; });
+
+    return it != m_validString.end();
+}
+
+void ValidatorResult::appendValidString(const QString& text, qint64 sum)
+{
+    m_validString.push_back(std::make_pair(text, sum));
+}
+
+const std::vector<std::pair<QString, qint64>>& ValidatorResult::validString() const
+
+{
+    return m_validString;
+}
+std::vector<std::pair<QString, qint64>>& ValidatorResult::validStringRef()
+
+{
+    return m_validString;
+}
+
 ////////////////////////////////////
 /// \brief ValidatorList::ValidatorList
 ///***
@@ -274,8 +298,8 @@ void ValidatorList::validResult(Result* result, bool recursive, bool unlight,
     std::vector<ValidatorResult> validityData;
     for(auto& validator : m_validatorList)
     {
-        ValidatorResult validResult;
-        validResult.setConditionType(validator->getConditionType());
+        ValidatorResult validResult= validator->hasValidResult(result, recursive, unlight);
+        /*validResult.setConditionType(validator->getConditionType());
         switch(validator->getConditionType())
         {
         case Dice::OnScalar:
@@ -290,17 +314,10 @@ void ValidatorList::validResult(Result* result, bool recursive, bool unlight,
                 if(nullptr == diceResult)
                     break;
 
-                /*if(m_validatorList.size() > 1)
-                {*/
                 for(auto const& die : std::as_const(diceResult->getResultList()))
                 {
                     validResult.appendValidDice(die, die->getValue());
                 }
-                /*}
-                else
-                {
-                    validResult.appendValidDice(new Die(die), die.getValue());
-                }*/
             }
         }
         break;
@@ -369,7 +386,8 @@ void ValidatorList::validResult(Result* result, bool recursive, bool unlight,
                 }
             }
         }
-        }
+        break;
+        }*/
         validityData.push_back(validResult);
     }
     if(validityData.empty())

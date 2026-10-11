@@ -456,7 +456,12 @@ int startDiceParsing(QStringList& cmds, bool withColor, QString baseColor, EXPOR
             }
         }
         else
+        {
+            auto errors= parser.errorMap();
+            for(auto const& error : errors)
+                qDebug() << error;
             rt= 1;
+        }
     }
     return rt;
 }

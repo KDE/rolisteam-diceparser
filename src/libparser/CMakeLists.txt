@@ -93,6 +93,8 @@ SET( dice_sources
     ${CMAKE_CURRENT_SOURCE_DIR}/node/cards/deckselector.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/node/cards/abstractcardnode.h
     ${CMAKE_CURRENT_SOURCE_DIR}/node/cards/abstractcardnode.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/utils.h
+    ${CMAKE_CURRENT_SOURCE_DIR}/utils.cpp
 )
 
 include(install_helper OPTIONAL RESULT_VARIABLE installFound)
@@ -122,8 +124,8 @@ IF(STATIC_BUILD OR BUILD_PYTHON)
     endif()
 endif()
 
-add_library(diceparser_shared SHARED ${dice_sources} ${dice_public_headers}
-  deckmanager.h deckmanager.cpp)
+add_library(diceparser_shared SHARED ${dice_sources} ${dice_public_headers})
+
 set_target_properties(diceparser_shared PROPERTIES PUBLIC_HEADER "${public_header_widget}")
 target_compile_definitions(diceparser_shared PRIVATE DICEPARSER_LIBRARY)
 

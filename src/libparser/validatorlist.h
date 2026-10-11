@@ -15,6 +15,7 @@ class Validator;
 class Die;
 class Result;
 
+// TODO use template
 class ValidatorResult
 {
 
@@ -23,8 +24,13 @@ public:
 
     const std::vector<std::pair<Die*, qint64>>& validDice() const;
     std::vector<std::pair<Die*, qint64>>& validDiceRef();
+    const std::vector<std::pair<QString, qint64>>& validString() const;
+    std::vector<std::pair<QString, qint64>>& validStringRef();
+
+
     void setValidDice(const std::vector<std::pair<Die*, qint64>>& pairs);
     void appendValidDice(Die* die, qint64 sum);
+    void appendValidString(const QString& text, qint64 sum);
 
     void setAllTrue(bool allTrue);
     bool allTrue() const;
@@ -33,9 +39,11 @@ public:
     void setConditionType(Dice::ConditionType type){m_conditionType = type;};
 
     bool contains(Die* die);
+    bool contains(const QString& text);
 
 private:
     std::vector<std::pair<Die*, qint64>> m_validDice;
+    std::vector<std::pair<QString, qint64>> m_validString;
     Dice::ConditionType m_conditionType= Dice::OnEach;
     bool m_allTrue= false;
 };
@@ -49,6 +57,7 @@ public:
     ValidatorList();
     virtual ~ValidatorList();
 
+    [[deprecated]]
     virtual qint64 hasValid(Die* b, bool recursive, bool unhighlight= false) const;
 
     void setOperationList(const QList<Dice::LogicOperation>& m);
