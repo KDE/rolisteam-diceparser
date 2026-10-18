@@ -458,7 +458,8 @@ int startDiceParsing(QStringList& cmds, bool withColor, QString baseColor, EXPOR
         else
         {
             auto errors= parser.errorMap();
-            for(auto const& error : errors)
+
+            for(auto const& error : std::as_const(errors))
                 qDebug() << error;
             rt= 1;
         }

@@ -49,7 +49,7 @@ ApplicationWindow {
             }
             TextField {
                 id: command
-                text: "2C\"card1\""
+                text: "2C\"card1\"Z\"card1\""
                 Layout.fillWidth: true
                 onEditingFinished: DiceParserController.roll(command.text)
             }
