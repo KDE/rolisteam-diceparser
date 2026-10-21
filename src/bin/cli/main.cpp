@@ -36,6 +36,7 @@ enum EXPORTFORMAT
     SVG,
     IMAGE,
     MARKDOWN,
+    ANSI,
     JSON,
     BOT,
     FinalScore,
@@ -66,6 +67,7 @@ void displayJSon(QString json)
 {
     out << json << "\n";
 }
+
 void displayMarkdown(QString json)
 {
     QJsonDocument doc= QJsonDocument::fromJson(json.toUtf8());
@@ -127,6 +129,7 @@ void displayMarkdown(QString json)
     str.append(QStringLiteral("```"));
     out << str;
 }
+
 QString displaySVG(QString json, bool withColor)
 {
     QJsonDocument doc= QJsonDocument::fromJson(json.toUtf8());
@@ -272,6 +275,58 @@ void displayCommandResult(QString json, bool withColor, QString color)
     out << str << "\n";
 }
 
+void displayAnsi(QString json, QString color)
+{
+    using namespace Qt::Literals::StringLiterals;
+    QJsonDocument doc= QJsonDocument::fromJson(json.toUtf8());
+    auto obj= doc.object();
+    auto error= obj["error"].toString();
+    auto warning= obj["warning"].toString();
+    auto comment= obj["comment"].toString();
+    auto arrayInst= obj["instructions"].toArray();
+    QStringList diceResults;
+    for(const auto& inst : std::as_const(arrayInst))
+    {
+        auto obj= inst.toObject();
+        auto diceVals= obj["diceval"].toArray();
+        for(const auto& diceval : std::as_const(diceVals))
+        {
+            auto objval= diceval.toObject();
+            auto resultStr= objval["string"].toString();
+            diceResults << resultStr;
+        }
+    }
+    auto diceList= diceResults.join(",");
+    auto scalarText= obj["scalar"].toString();
+    auto cmd= obj["command"].toString();
+    auto resultStr= obj["string"].toString();
+
+    if(!error.isEmpty())
+    {
+        err << "Error" << error << "\n";
+        return;
+    }
+
+    if(!warning.isEmpty())
+        err << "Warning: " << warning << "\n";
+
+    QString str= QObject::tr("```ansi\n%4%1%5\nDetails:[%3 (%2)]```")
+                     .arg(scalarText, diceList, cmd, DisplayToolBox::colorToTermCode(color),
+                          DisplayToolBox::colorToTermCode("reset"));
+
+    if(!resultStr.isEmpty() && resultStr != scalarText)
+    {
+        resultStr.replace("%2", diceList.trimmed());
+        str= resultStr;
+    }
+
+    if(!comment.isEmpty())
+    {
+        out << DisplayToolBox::colorToTermCode("yellow") << comment << DisplayToolBox::colorToTermCode("reset");
+    }
+    out << str << "\n";
+}
+
 int startDiceParsing(QStringList& cmds, bool withColor, QString baseColor, EXPORTFORMAT format, QJsonArray array,
                      const QString& filePath, const QJsonObject& decks)
 {
@@ -364,7 +419,7 @@ int startDiceParsing(QStringList& cmds, bool withColor, QString baseColor, EXPOR
                         });
                 }
             }
-            else if(TERMINAL == format)
+            else if(TERMINAL == format || ANSI == format)
             {
                 allSameColor= true;
                 QString colorP;
@@ -435,6 +490,9 @@ int startDiceParsing(QStringList& cmds, bool withColor, QString baseColor, EXPOR
             case MARKDOWN:
                 displayMarkdown(json);
                 break;
+            case ANSI:
+                displayAnsi(json, baseColor);
+                break;
             case TEXT:
                 displayCommandResult(json, false, baseColor);
                 break;
@@ -488,6 +546,7 @@ int main(int argc, char* argv[])
     QCommandLineOption version(QStringList() << "v" << "version", "Show the version and quit.");
     QCommandLineOption reset(QStringList() << "reset-settings", "Erase the settings and use the default parameters");
     QCommandLineOption alias(QStringList() << "a" << "alias", "path to alias json files: <aliasfile>", "aliasfile");
+    QCommandLineOption ansiDisplayMode(QStringList() << "A" << "ansi", "Result is returned with ansi color tag.");
 
     QCommandLineOption aliasData(QStringList() << "alias-data", "alias in json data <aliasdata>", "aliasdata");
 
@@ -516,6 +575,7 @@ int main(int argc, char* argv[])
     optionParser.addOption(reset);
     optionParser.addOption(dotFile);
     optionParser.addOption(finalScore);
+    optionParser.addOption(ansiDisplayMode);
     optionParser.addOption(alias);
     optionParser.addOption(aliasData);
     optionParser.addOption(character);
@@ -582,6 +642,10 @@ int main(int argc, char* argv[])
     else if(optionParser.isSet(line))
     {
         format= TEXT;
+    }
+    else if(optionParser.isSet(ansiDisplayMode))
+    {
+        format= ANSI;
     }
     if(optionParser.isSet(outColor))
     {
