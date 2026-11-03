@@ -30,6 +30,13 @@ ExecutionNode* MockNode::getCopy() const
 
 ForLoopNode::ForLoopNode() : m_diceResult(new DiceResult) {}
 
+ForLoopNode::~ForLoopNode()
+{
+    // m_mockNode.m_result points to m_mockDiceResult (a member, not heap
+    // allocated): clear it so ~ExecutionNode does not delete it
+    m_mockNode.setResult(nullptr);
+}
+
 void ForLoopNode::setInternal(ExecutionNode* node)
 {
     m_internal.reset(node);
@@ -46,26 +53,40 @@ void ForLoopNode::run(ExecutionNode* previous)
             QList<Die*> diceList= prevResult->getResultList();
             for(Die* dice : diceList)
             {
-                MockNode node;
-                DiceResult diceResult;
-                diceResult.insertResult(dice);
-                node.setResult(&diceResult);
-                m_internal->run(&node);
+                // stable members (not stack locals): the internal nodes keep
+                // m_mockNode in their m_previousNode after run() returns
+                m_mockDiceResult.clear();
+                m_mockDiceResult.insertResult(dice);
+                m_mockNode.setResult(&m_mockDiceResult);
+                m_internal->run(&m_mockNode);
 
                 auto tmp= m_internal.get();
-                while(nullptr != tmp->getNextNode())
+                // guard against a cyclic "next" chain (corrupted tree)
+                QSet<const ExecutionNode*> visited;
+                visited.insert(tmp);
+                while(nullptr != tmp->getNextNode() && !visited.contains(tmp->getNextNode()))
                 {
                     tmp= tmp->getNextNode();
+                    visited.insert(tmp);
                 }
                 Result* internalResult= tmp->getResult();
+                if(nullptr == internalResult)
+                {
+                    isValid(false, Dice::ERROR_CODE::NO_VALID_RESULT,
+                            tr("The internal instruction of the for loop returned no result"));
+                    m_mockNode.setResult(nullptr);
+                    m_mockDiceResult.clear();
+                    dice->displayed();
+                    continue;
+                }
                 auto value= internalResult->getResult(Dice::RESULT_TYPE::SCALAR).toInt();
 
                 Die* neodie= new Die();
                 *neodie= *dice;
                 neodie->setValue(value);
                 m_diceResult->insertResult(neodie);
-                node.setResult(nullptr);
-                diceResult.clear();
+                m_mockNode.setResult(nullptr);
+                m_mockDiceResult.clear();
                 dice->displayed();
             }
         }

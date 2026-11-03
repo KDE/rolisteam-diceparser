@@ -61,11 +61,12 @@ DiceResult* getFirstDiceResult(Result* result)
 
     if(nullptr == result)
         return found;
-    do
-    {
-        found= dynamic_cast<DiceResult*>(result);
-        result= result->getPrevious();
-    } while((nullptr == found) && (result != nullptr));
+    walkResultPreviousChain(result,
+                            [&](Result* result)
+                            {
+                                if(nullptr == found)
+                                    found= dynamic_cast<DiceResult*>(result);
+                            });
 
     return found;
 }
@@ -203,11 +204,15 @@ void IfNode::run(ExecutionNode* previous)
         dice.setMaxValue(val);
         if(m_validatorList->hasValid(&dice, true, true))
         {
-            nextNode= m_true;
+            // Execute a copy of the branch, like the other condition types do.
+            // Running the shared m_true/m_false node in place lets the generic
+            // execute() run it a second time, which mutates the shared Result
+            // "previous" chain and can create a cycle (infinite loop later on).
+            nextNode= (nullptr == m_true) ? nullptr : m_true->getCopy();
         }
         else
         {
-            nextNode= m_false;
+            nextNode= (nullptr == m_false) ? nullptr : m_false->getCopy();
         }
         if(nullptr != nextNode)
         {
@@ -290,9 +295,13 @@ qint64 IfNode::getPriority() const
 ExecutionNode* IfNode::getLeafNode(ExecutionNode* node)
 {
     ExecutionNode* next= node;
-    while(nullptr != next->getNextNode())
+    // guard against a cyclic "next" chain (corrupted tree)
+    QSet<const ExecutionNode*> visited;
+    visited.insert(next);
+    while(nullptr != next->getNextNode() && !visited.contains(next->getNextNode()))
     {
         next= next->getNextNode();
+        visited.insert(next);
     }
     return next;
 }

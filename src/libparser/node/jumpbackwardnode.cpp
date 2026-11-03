@@ -85,8 +85,12 @@ void JumpBackwardNode::run(ExecutionNode* previous)
     bool found= false;
     // int i = 3;
     Result* result= nullptr;
-    while((nullptr != parent) && (!found))
+    // guard against a cyclic "previous" chain (corrupted tree): without it
+    // the walk would never terminate
+    QSet<const ExecutionNode*> visited;
+    while((nullptr != parent) && (!found) && !visited.contains(parent))
     {
+        visited.insert(parent);
         result= parent->getResult();
         if(nullptr != result)
         {

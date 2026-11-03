@@ -105,8 +105,22 @@ void RerollDiceNode::run(ExecutionNode* previous)
             continue;
         }
 
+        // Safety cap: a reroll/keep without a guaranteed-terminating condition
+        // is bounded only by the random rolls (and the instruction branch can
+        // even append dice), so an unlucky streak can run for a very long time.
+        // Cap the number of rerolls per die and report an error instead of
+        // hanging. No legitimate command needs anywhere near this many.
+        constexpr int kMaxRerolls= 10000;
+        int rerollCount= 0;
         while(m_validatorList->hasValid(die, false) && !finished)
         {
+            if(++rerollCount > kMaxRerolls)
+            {
+                isValid(false, DE::ENDLESS_LOOP_ERROR,
+                        QStringLiteral("Reroll loop exceeded %1 iterations; possible endless loop")
+                            .arg(kMaxRerolls));
+                break;
+            }
             if(m_instruction)
             {
                 m_instruction->execute(this);

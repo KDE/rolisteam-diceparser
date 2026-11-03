@@ -22,6 +22,9 @@
 #include <QtCore/QThread>
 #include <QtCore/QJsonArray>
 #include <QtCore/QJsonObject>
+#include <QtCore/QFile>
+#include <QtCore/QTextStream>
+#include <QtCore/QStringConverter>
 #include <QtTest/QtTest>
 
 #include "diceparser/diceparser.h"
@@ -127,6 +130,8 @@ private slots:
 
     void validatorMergeTest();
     void validatorMergeTest_data();
+
+    void discordCorpusTest();
 
 #ifdef HAVE_DICEPARSER_QOBJECT
     void diceRollerTest();
@@ -879,6 +884,86 @@ void TestCoverage::validatorMergeTest_data()
     QTest::newRow("det one of them") << "2D[3..3]f[.>=3]";
     QTest::newRow("det on each value") << "2D[3..3]f[?>=3]";
     QTest::newRow("det on scalar") << "2D[3..3]f[:>=3]";
+}
+
+// ---------------------------------------------------------------------------
+// Discord corpus: real-world commands extracted from the bot log. The full
+// deduplicated corpus (426,819 commands) is committed as discord_commands.txt.
+// Every command goes through a fresh DiceParser; the test asserts that the
+// library neither crashes nor hangs on any of them.
+//
+// The full corpus takes a few minutes, so by default only the first 10,000
+// commands are exercised. To run the whole file (e.g. for coverage runs):
+//
+//   DICE_CORPUS_FILE=src/tests/dice/discord_commands.txt ./test_coverage discordCorpusTest
+//
+// History of the commands that used to hang (and their root cause) is in
+// CRASHING_COMMANDS.md next to this file.
+// ---------------------------------------------------------------------------
+void TestCoverage::discordCorpusTest()
+{
+    QString corpusFile= qEnvironmentVariable("DICE_CORPUS_FILE");
+    const bool fullRun= !corpusFile.isEmpty();
+    if(corpusFile.isEmpty())
+        corpusFile= QStringLiteral(DICE_CORPUS_FILE_PATH);
+
+    QFile file(corpusFile);
+    if(!file.exists() || !file.open(QIODevice::ReadOnly | QIODevice::Text))
+    {
+        qInfo() << "Corpus file" << corpusFile << "not found, skipping discordCorpusTest.";
+        return;
+    }
+
+    QTextStream in(&file);
+    in.setEncoding(QStringConverter::Utf8);
+
+    const int maxCommands= fullRun ? -1 : 10000;
+    qint64 total= 0;
+    qint64 parseFailures= 0;
+    qint64 executionErrors= 0;
+    qint64 endlessLoops= 0;
+    QStringList endlessCommands;
+
+    QString line;
+    while(!in.atEnd())
+    {
+        line= in.readLine();
+        if(maxCommands >= 0 && total >= maxCommands)
+            break;
+        ++total;
+
+        DiceParser parser;
+        if(!parser.parseLine(line))
+        {
+            ++parseFailures;
+            continue;
+        }
+        parser.start();
+        parser.finalStringResult([](const QString& value, const QString&, bool) { return value; });
+
+        auto errors= parser.errorMap();
+        if(!errors.isEmpty())
+            ++executionErrors;
+        if(errors.contains(Dice::ERROR_CODE::ENDLESS_LOOP_ERROR))
+        {
+            ++endlessLoops;
+            if(endlessCommands.size() < 10)
+                endlessCommands << line;
+        }
+    }
+
+    qInfo() << "discord corpus:" << total << "commands," << parseFailures
+            << "parse failures," << executionErrors << "with execution errors,"
+            << endlessLoops << "endless-loop detections.";
+    for(const auto& cmd : endlessCommands)
+        qWarning() << "endless loop detected in:" << cmd;
+
+    // Parse failures are expected (the corpus is full of free text).
+    // Execution errors are expected (real-world input is often malformed).
+    // An endless-loop detection is the library *reporting* the problem
+    // instead of hanging. Crashing or hanging is what this test guards
+    // against.
+    QVERIFY(total > 0);
 }
 
 #ifdef HAVE_DICEPARSER_QOBJECT

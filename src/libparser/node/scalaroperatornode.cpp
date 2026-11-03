@@ -59,12 +59,21 @@ void ScalarOperatorNode::run(ExecutionNode* previous)
 
     ExecutionNode* internal= m_internalNode;
 
-    while(nullptr != internal->getNextNode())
+    // guard against a cyclic "next" chain (corrupted tree)
+    QSet<const ExecutionNode*> visited;
+    visited.insert(internal);
+    while(nullptr != internal->getNextNode() && !visited.contains(internal->getNextNode()))
     {
         internal= internal->getNextNode();
+        visited.insert(internal);
     }
 
     Result* internalResult= internal->getResult();
+    if(nullptr == internalResult)
+    {
+        isValid(false, Dice::ERROR_CODE::NO_VALID_RESULT, tr("No valid result"));
+        return;
+    }
     m_result->setPrevious(internalResult);
     if(nullptr != m_internalNode->getResult())
     {
@@ -247,25 +256,32 @@ void ScalarOperatorNode::generateDotTree(QString& s)
     }
     s.append(str);
 }
-QMap<Dice::ERROR_CODE, QString> ScalarOperatorNode::getExecutionErrorMap()
+void ScalarOperatorNode::mergeSubtreeErrors(QSet<const ExecutionNode*>& onPath)
 {
     if(nullptr != m_internalNode)
     {
-        auto keys= m_internalNode->getExecutionErrorMap().keys();
-        for(const auto& key : std::as_const(keys))
+        if(onPath.contains(m_internalNode))
         {
-            m_errors.insert(key, m_internalNode->getExecutionErrorMap().value(key));
+            // a cycle in the internal chain: stop walking and report it
+            m_errors.insert(Dice::ERROR_CODE::ENDLESS_LOOP_ERROR,
+                            tr("Endless loop detected in the execution node chain"));
+        }
+        else
+        {
+            onPath.insert(m_internalNode);
+            m_internalNode->mergeSubtreeErrors(onPath);
+            onPath.remove(m_internalNode);
+
+            for(auto it= m_internalNode->getErrors().constBegin();
+                it != m_internalNode->getErrors().constEnd();
+                ++it)
+            {
+                m_errors.insert(it.key(), it.value());
+            }
         }
     }
-    if(nullptr != m_nextNode)
-    {
-        auto keys= m_nextNode->getExecutionErrorMap().keys();
-        for(auto const& key : std::as_const(keys))
-        {
-            m_errors.insert(key, m_nextNode->getExecutionErrorMap().value(key));
-        }
-    }
-    return m_errors;
+    // and the downstream "next" chain
+    ExecutionNode::mergeSubtreeErrors(onPath);
 }
 ExecutionNode* ScalarOperatorNode::getCopy() const
 {

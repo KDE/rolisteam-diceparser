@@ -35,19 +35,32 @@ QString ParsingToolBox::replaceVariableToValue(const QString& source, QStringLis
     do
     {
         auto ref= readVariableFromString(source, start);
-        if(ref.resultIndex() > values.size())
+        if(!ref.isValid())
+        {
+            // No more "$N" references in the source: stop the scan. (The
+            // sentinel returned by readVariableFromString has resultIndex -1
+            // and must not be treated as an out-of-range variable.)
+            valid= false;
+            continue;
+        }
+
+        // Variables are 1-based ($1 is the first instruction). A negative
+        // index is relative to the end ($-1 is the last result), mirroring
+        // the "@" placeholder handling. Resolve to a 0-based position and
+        // reject anything out of range: $0 and $-N past the start used to
+        // slip past the old "> size" check and abort in QList::operator[].
+        auto zeroBased= ref.resultIndex() > 0
+                           ? ref.resultIndex() - 1
+                           : values.size() + ref.resultIndex();
+        if(zeroBased < 0 || zeroBased >= values.size())
         {
             auto error= QString("No valid value at index: $%1").arg(ref.resultIndex());
             errorMap.insert(Dice::ERROR_CODE::INVALID_INDEX, error);
             return error;
         }
 
-        valid= ref.isValid();
-        if(!valid)
-            continue;
-
         result.remove(ref.position(), ref.length());
-        auto val= values[ref.resultIndex() - 1];
+        auto val= values[zeroBased];
 
         if(ref.subIndex() >= 0)
         {
@@ -134,9 +147,15 @@ QString ParsingToolBox::replacePlaceHolderFromJson(const QString& source, const 
         auto ref= readPlaceHolderFromString(source, start);
         if(ref.isValid())
         {
-            result.remove(ref.position(), ref.length());
-            auto val= resultList[ref.resultIndex() - 1];
-            result.insert(ref.position(), val);
+            auto index= ref.resultIndex() - 1;
+            // Out-of-range reference: leave the placeholder untouched
+            // instead of aborting in QList::operator[].
+            if(index >= 0 && index < resultList.size())
+            {
+                result.remove(ref.position(), ref.length());
+                auto val= resultList[index];
+                result.insert(ref.position(), val);
+            }
         }
         else
         {
@@ -150,7 +169,8 @@ QString ParsingToolBox::replacePlaceHolderFromJson(const QString& source, const 
 QString ParsingToolBox::replacePlaceHolderToValue(const QString& source, const QList<ExportedDiceResult>& list,
                                                   bool removeUnhighlighted,
                                                   QList<std::pair<int, QStringList>> inst2Result,
-                                                  std::function<QString(const QString&, const QString&, bool)> colorize)
+                                                  std::function<QString(const QString&, const QString&, bool)> colorize,
+                                                  QMap<Dice::ERROR_CODE, QString>& errorMap)
 {
     // qDebug() << "replacePlaceHolderToValue:" << source;
     /*for(auto& result : list)
@@ -230,9 +250,18 @@ QString ParsingToolBox::replacePlaceHolderToValue(const QString& source, const Q
             if(!ref.isValid())
                 break;
 
-            list.remove(ref.position(), ref.length());
             auto index= ref.resultIndex() < 0 ? instId + ref.resultIndex() : ref.resultIndex();
-            // qDebug() << "index: " << index << instId << result << ref.position() << ref.resultIndex();
+            // An out-of-range placeholder (e.g. @9 with only 8 instructions)
+            // used to abort in QList::operator[]; report it and leave the
+            // placeholder untouched instead.
+            if(index < 1 || index > resultList.size())
+            {
+                auto error= QString("No valid value at index: @%1").arg(ref.resultIndex());
+                errorMap.insert(Dice::ERROR_CODE::INVALID_INDEX, error);
+                break;
+            }
+
+            list.remove(ref.position(), ref.length());
             auto val= resultList[index - 1];
             list.insert(ref.position(), val);
             validResult= true;

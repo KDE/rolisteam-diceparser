@@ -13,6 +13,10 @@ add_test(NAME tst_diceparser COMMAND test_dice)
 add_executable(test_coverage tst_coverage.cpp)
 target_link_libraries(test_coverage PUBLIC Qt6::Core Qt6::Gui Qt6::Test PRIVATE diceparser_shared)
 target_include_directories(test_coverage PRIVATE ../../libparser/include ../../libparser/ ../../libparser/node ../../libparser/result)
+# The deduplicated Discord command corpus, used by discordCorpusTest. The full
+# file (~426k commands) is opt-in via DICE_CORPUS_FILE; by default the test
+# runs the first 10,000 commands of this file.
+target_compile_definitions(test_coverage PRIVATE DICE_CORPUS_FILE_PATH="${CMAKE_CURRENT_SOURCE_DIR}/discord_commands.txt")
 # DiceRoller lives in the QML-facing library, built only when QtQml is available.
 if(TARGET diceparser_qobject)
     target_link_libraries(test_coverage PRIVATE diceparser_qobject)

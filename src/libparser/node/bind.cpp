@@ -74,9 +74,14 @@ void BindNode::run(ExecutionNode* previous)
 ExecutionNode* BindNode::getLatestNode(ExecutionNode* node)
 {
     ExecutionNode* next= node;
-    while(nullptr != next->getNextNode() && (next->getNextNode() != this))
+    // guard against a cyclic "next" chain (corrupted tree)
+    QSet<const ExecutionNode*> visited;
+    visited.insert(next);
+    while(nullptr != next->getNextNode() && (next->getNextNode() != this)
+          && !visited.contains(next->getNextNode()))
     {
         next= next->getNextNode();
+        visited.insert(next);
     }
     return next;
 }

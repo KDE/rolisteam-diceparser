@@ -230,7 +230,8 @@ public:
                                           QMap<Dice::ERROR_CODE, QString>& errorMap);
     static QString replacePlaceHolderToValue(const QString& source, const QList<ExportedDiceResult>& list,
                                              bool removeUnhighlighted, QList<std::pair<int, QStringList>> inst2Result,
-                                             std::function<QString(const QString&, const QString&, bool)> colorize);
+                                             std::function<QString(const QString&, const QString&, bool)> colorize,
+                                             QMap<Dice::ERROR_CODE, QString>& errorMap);
     static SubtituteInfo readVariableFromString(const QString& source, int& start);
     static SubtituteInfo readPlaceHolderFromString(const QString& source, int& start);
     // static QList<SubtituteInfo> findAllPlaceHolder(const QString& source, int instructionCount);

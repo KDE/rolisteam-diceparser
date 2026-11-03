@@ -34,9 +34,13 @@ void ParenthesesNode::run(ExecutionNode* previous)
 
     m_internalNode->execute(this);
     ExecutionNode* temp= m_internalNode;
-    while(nullptr != temp->getNextNode())
+    // guard against a cyclic "next" chain (corrupted tree)
+    QSet<const ExecutionNode*> visited;
+    visited.insert(temp);
+    while(nullptr != temp->getNextNode() && !visited.contains(temp->getNextNode()))
     {
         temp= temp->getNextNode();
+        visited.insert(temp);
     }
     m_result= temp->getResult();
 

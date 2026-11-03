@@ -876,9 +876,13 @@ bool ParsingToolBox::readDiceExpression(QString& str, ExecutionNode*& node)
         ExecutionNode* latest= next;
         while(readOption(str, latest))
         {
-            while(nullptr != latest->getNextNode())
+            // guard against a cyclic "next" chain (corrupted tree)
+            QSet<const ExecutionNode*> visited;
+            visited.insert(latest);
+            while(nullptr != latest->getNextNode() && !visited.contains(latest->getNextNode()))
             {
                 latest= latest->getNextNode();
+                visited.insert(latest);
             }
         }
 

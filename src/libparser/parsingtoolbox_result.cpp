@@ -37,9 +37,13 @@ ExecutionNode* ParsingToolBox::getLeafNode(ExecutionNode* start)
         return nullptr;
 
     ExecutionNode* next= start;
-    while(nullptr != next->getNextNode())
+    // guard against a cyclic "next" chain (corrupted tree)
+    QSet<const ExecutionNode*> visited;
+    visited.insert(next);
+    while(nullptr != next->getNextNode() && !visited.contains(next->getNextNode()))
     {
         next= next->getNextNode();
+        visited.insert(next);
     }
     return next;
 }
@@ -72,18 +76,25 @@ std::pair<bool, QVariant> ParsingToolBox::hasResultOfType(Dice::RESULT_TYPE type
     QVariant var;
     ExecutionNode* next= ParsingToolBox::getLeafNode(node);
     Result* result= next->getResult();
-    while((result != nullptr) && (!hasValidResult))
-    {
-        bool lastResult= false;
-        if(notthelast)
-            lastResult= (nullptr == result->getPrevious());
+    if(walkResultPreviousChain(result,
+                               [&](Result* result)
+                               {
+                                   if(hasValidResult)
+                                       return;
 
-        if(result->hasResultOfType(type) && !lastResult)
-        {
-            hasValidResult= true;
-            var= result->getResult(type);
-        }
-        result= result->getPrevious();
+                                   bool lastResult= false;
+                                   if(notthelast)
+                                       lastResult= (nullptr == result->getPrevious());
+
+                                   if(result->hasResultOfType(type) && !lastResult)
+                                   {
+                                       hasValidResult= true;
+                                       var= result->getResult(type);
+                                   }
+                               }))
+    {
+        node->isValid(false, Dice::ERROR_CODE::ENDLESS_LOOP_ERROR,
+                      QObject::tr("Endless loop detected in the result chain"));
     }
     return {hasValidResult, var};
 }
@@ -97,18 +108,25 @@ QList<qreal> ParsingToolBox::scalarResultsFromEachInstruction() const
         ExecutionNode* next= ParsingToolBox::getLeafNode(node);
         Result* result= next->getResult();
         bool scalarDone= false;
-        while((result != nullptr) && (!scalarDone))
+        if(walkResultPreviousChain(result,
+                                   [&](Result* result)
+                                   {
+                                       if(scalarDone)
+                                           return;
+
+                                       if(result->hasResultOfType(Dice::RESULT_TYPE::SCALAR))
+                                       {
+                                           if(alreadyVisitedNode.find(result->getId()) == alreadyVisitedNode.end())
+                                           {
+                                               resultValues << result->getResult(Dice::RESULT_TYPE::SCALAR).toReal();
+                                               alreadyVisitedNode.insert(result->getId());
+                                           }
+                                           scalarDone= true;
+                                       }
+                                   }))
         {
-            if(result->hasResultOfType(Dice::RESULT_TYPE::SCALAR))
-            {
-                if(alreadyVisitedNode.find(result->getId()) == alreadyVisitedNode.end())
-                {
-                    resultValues << result->getResult(Dice::RESULT_TYPE::SCALAR).toReal();
-                    alreadyVisitedNode.insert(result->getId());
-                }
-                scalarDone= true;
-            }
-            result= result->getPrevious();
+            node->isValid(false, Dice::ERROR_CODE::ENDLESS_LOOP_ERROR,
+                          QObject::tr("Endless loop detected in the result chain"));
         }
     }
     return resultValues;
@@ -123,21 +141,28 @@ QList<qreal> ParsingToolBox::sumOfDiceResult() const
         ExecutionNode* next= ParsingToolBox::getLeafNode(node);
         Result* result= next->getResult();
         bool found= false;
-        while((nullptr != result) && (!found))
+        if(walkResultPreviousChain(result,
+                                   [&](Result* result)
+                                   {
+                                       if(found)
+                                           return;
+
+                                       if(result->hasResultOfType(Dice::RESULT_TYPE::DICE_LIST))
+                                       {
+                                           DiceResult* myDiceResult= dynamic_cast<DiceResult*>(result);
+                                           if(nullptr != myDiceResult)
+                                           {
+                                               for(auto& die : myDiceResult->getResultList())
+                                               {
+                                                   resultValue+= die->getValue();
+                                               }
+                                               found= true;
+                                           }
+                                       }
+                                   }))
         {
-            if(result->hasResultOfType(Dice::RESULT_TYPE::DICE_LIST))
-            {
-                DiceResult* myDiceResult= dynamic_cast<DiceResult*>(result);
-                if(nullptr != myDiceResult)
-                {
-                    for(auto& die : myDiceResult->getResultList())
-                    {
-                        resultValue+= die->getValue();
-                    }
-                    found= true;
-                }
-            }
-            result= result->getPrevious();
+            node->isValid(false, Dice::ERROR_CODE::ENDLESS_LOOP_ERROR,
+                          QObject::tr("Endless loop detected in the result chain"));
         }
         resultValues << resultValue;
     }
@@ -288,7 +313,7 @@ QString ParsingToolBox::finalStringResult(std::function<QString(const QString&, 
     QMap<Dice::ERROR_CODE, QString> errorMap;
     stringResult= ParsingToolBox::replaceVariableToValue(stringResult, allStringlist, errorMap);
     stringResult= ParsingToolBox::replacePlaceHolderToValue(stringResult, listFull, removeUnhighlighted,
-                                                            placeHolderInfo, colorize);
+                                                            placeHolderInfo, colorize, errorMap);
     return stringResult;
 }
 
@@ -306,35 +331,36 @@ ExportedDiceResult ParsingToolBox::finalDiceResultFromInstruction(ExecutionNode*
     Result* result= next->getResult();
     ExportedDiceResult nodeResult;
     std::set<QString> alreadyAdded;
-    while(nullptr != result)
+    if(walkResultPreviousChain(result,
+                               [&](Result* result)
+                               {
+                                   if(result->hasResultOfType(Dice::RESULT_TYPE::DICE_LIST))
+                                   {
+                                       DiceResult* diceResult= dynamic_cast<DiceResult*>(result);
+                                       QList<HighLightDice> list;
+                                       quint64 faces= 0;
+                                       for(auto& die : diceResult->getResultList())
+                                       {
+                                           faces= die->getFaces();
+                                           HighLightDice hlDice(die->getListValue(), die->isHighlighted(), die->getColor(),
+                                                                die->hasBeenDisplayed(), die->getFaces(), die->getUuid());
+                                           if(alreadyAdded.find(die->getUuid()) == alreadyAdded.end() && !hlDice.displayed())
+                                           {
+                                               list.append(hlDice);
+                                               alreadyAdded.insert(die->getUuid());
+                                           }
+                                       }
+                                       if(!list.isEmpty())
+                                       {
+                                           auto vals= nodeResult.value(faces);
+                                           vals.append(list);
+                                           nodeResult.insert(faces, vals);
+                                       }
+                                   }
+                               }))
     {
-        if(result->hasResultOfType(Dice::RESULT_TYPE::DICE_LIST))
-        {
-            DiceResult* diceResult= dynamic_cast<DiceResult*>(result);
-            QList<HighLightDice> list;
-            quint64 faces= 0;
-            for(auto& die : diceResult->getResultList())
-            {
-                faces= die->getFaces();
-                HighLightDice hlDice(die->getListValue(), die->isHighlighted(), die->getColor(),
-                                     die->hasBeenDisplayed(), die->getFaces(), die->getUuid());
-                if(alreadyAdded.find(die->getUuid()) == alreadyAdded.end() && !hlDice.displayed())
-                {
-                    list.append(hlDice);
-                    alreadyAdded.insert(die->getUuid());
-                }
-            }
-            if(!list.isEmpty())
-            {
-                auto vals= nodeResult.value(faces);
-                vals.append(list);
-                nodeResult.insert(faces, vals);
-            }
-        }
-        /*if(nodeResult.isEmpty())
-            result= result->getPrevious();
-        else*/
-        result= result->getPrevious();
+        start->isValid(false, Dice::ERROR_CODE::ENDLESS_LOOP_ERROR,
+                       QObject::tr("Endless loop detected in the result chain"));
     }
     return nodeResult;
 }
@@ -345,32 +371,36 @@ ExportedDiceResult ParsingToolBox::allDiceResultFromInstruction(ExecutionNode* s
     Result* result= next->getResult();
     ExportedDiceResult nodeResult;
     std::set<QString> alreadyAdded;
-    while(nullptr != result)
+    if(walkResultPreviousChain(result,
+                               [&](Result* result)
+                               {
+                                   if(result->hasResultOfType(Dice::RESULT_TYPE::DICE_LIST))
+                                   {
+                                       DiceResult* diceResult= dynamic_cast<DiceResult*>(result);
+                                       QList<HighLightDice> list;
+                                       quint64 faces= 0;
+                                       for(auto& die : diceResult->getResultList())
+                                       {
+                                           faces= die->getFaces();
+                                           HighLightDice hlDice(die->getListValue(), die->isHighlighted(), die->getColor(),
+                                                                die->hasBeenDisplayed(), die->getFaces(), die->getUuid());
+                                           if(alreadyAdded.find(die->getUuid()) == alreadyAdded.end())
+                                           {
+                                               list.append(hlDice);
+                                               alreadyAdded.insert(die->getUuid());
+                                           }
+                                       }
+                                       if(!list.isEmpty())
+                                       {
+                                           auto vals= nodeResult.value(faces);
+                                           vals.append(list);
+                                           nodeResult.insert(faces, vals);
+                                       }
+                                   }
+                               }))
     {
-        if(result->hasResultOfType(Dice::RESULT_TYPE::DICE_LIST))
-        {
-            DiceResult* diceResult= dynamic_cast<DiceResult*>(result);
-            QList<HighLightDice> list;
-            quint64 faces= 0;
-            for(auto& die : diceResult->getResultList())
-            {
-                faces= die->getFaces();
-                HighLightDice hlDice(die->getListValue(), die->isHighlighted(), die->getColor(),
-                                     die->hasBeenDisplayed(), die->getFaces(), die->getUuid());
-                if(alreadyAdded.find(die->getUuid()) == alreadyAdded.end())
-                {
-                    list.append(hlDice);
-                    alreadyAdded.insert(die->getUuid());
-                }
-            }
-            if(!list.isEmpty())
-            {
-                auto vals= nodeResult.value(faces);
-                vals.append(list);
-                nodeResult.insert(faces, vals);
-            }
-        }
-        result= result->getPrevious();
+        start->isValid(false, Dice::ERROR_CODE::ENDLESS_LOOP_ERROR,
+                       QObject::tr("Endless loop detected in the result chain"));
     }
     return nodeResult;
 }

@@ -1,6 +1,7 @@
 #include "executionnode.h"
 
 #include <QUuid>
+#include <QSet>
 
 namespace
 {
@@ -65,6 +66,21 @@ ExecutionNode* ExecutionNode::getNextNode()
     return m_nextNode;
 }
 
+bool walkResultPreviousChain(Result* start, std::function<void(Result*)>&& fn)
+{
+    QSet<const Result*> visited;
+    Result* result= start;
+    while(nullptr != result)
+    {
+        if(visited.contains(result))
+            return true;
+        visited.insert(result);
+        fn(result);
+        result= result->getPrevious();
+    }
+    return false;
+}
+
 void ExecutionNode::execute(ExecutionNode* previous)
 {
     QElapsedTimer timer;
@@ -84,15 +100,34 @@ void ExecutionNode::execute(ExecutionNode* previous)
 
 QMap<Dice::ERROR_CODE, QString> ExecutionNode::getExecutionErrorMap()
 {
+    QSet<const ExecutionNode*> onPath;
+    onPath.insert(this);
+    mergeSubtreeErrors(onPath);
+    return m_errors;
+}
+
+void ExecutionNode::mergeSubtreeErrors(QSet<const ExecutionNode*>& onPath)
+{
     if(nullptr != m_nextNode)
     {
-        auto const& keys= m_nextNode->getExecutionErrorMap().keys();
-        for(auto& key : keys)
+        if(onPath.contains(m_nextNode))
         {
-            m_errors.insert(key, m_nextNode->getExecutionErrorMap().value(key));
+            // a cycle in the "next" chain: stop walking and report it
+            m_errors.insert(Dice::ERROR_CODE::ENDLESS_LOOP_ERROR,
+                            tr("Endless loop detected in the execution node chain"));
+            return;
+        }
+        onPath.insert(m_nextNode);
+        m_nextNode->mergeSubtreeErrors(onPath);
+        onPath.remove(m_nextNode);
+
+        // the downstream chain is now fully merged into m_nextNode->m_errors:
+        // merge it once (no re-walk, no per-key re-recursion)
+        for(auto it= m_nextNode->getErrors().constBegin(); it != m_nextNode->getErrors().constEnd(); ++it)
+        {
+            m_errors.insert(it.key(), it.value());
         }
     }
-    return m_errors;
 }
 QString ExecutionNode::getHelp()
 {

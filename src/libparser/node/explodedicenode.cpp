@@ -72,6 +72,13 @@ void ExplodeDiceNode::run(ExecutionNode* previous)
             limit= static_cast<quint64>(result->getResult(Dice::RESULT_TYPE::SCALAR).toInt());
     }
 
+    // Safety cap: an explode without an explicit limit (e.g. "e" / "e()")
+    // is bounded only by the random rolls, so an unlucky streak can chain for
+    // a very long time. Cap the number of explode rounds and report an error
+    // instead of hanging. No legitimate command needs anywhere near this many.
+    constexpr int kMaxExplodeRounds= 10000;
+    int explodeRounds= 0;
+
     bool hasExploded= false;
     std::function<void(Die*, qint64)> f= [&hasExploded, this, limit](Die* die, qint64)
     {
@@ -107,6 +114,13 @@ void ExplodeDiceNode::run(ExecutionNode* previous)
     };
     do
     {
+        if(++explodeRounds > kMaxExplodeRounds)
+        {
+            isValid(false, Dice::ERROR_CODE::ENDLESS_LOOP_ERROR,
+                    QObject::tr("Explode loop exceeded %1 rounds; possible endless loop")
+                        .arg(kMaxExplodeRounds));
+            break;
+        }
         hasExploded= false;
         m_validatorList->validResult(m_diceResult, false, false, f);
     } while(hasExploded);

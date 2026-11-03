@@ -128,26 +128,56 @@ void ListSetRollNode::getValueFromDie(Die* die, QStringList& rollResult)
         if(die->getValue() - 1 < m_values.size())
         {
             auto str= m_values[die->getValue() - 1];
+            // Safety cap: roll until a value not already in the result. If
+            // more unique values are requested than the list can produce,
+            // this would loop forever on unlucky rolls; cap it and report an
+            // error instead of hanging.
+            constexpr int kMaxUniqueRolls= 100000;
+            int uniqueRollCount= 0;
             while(m_unique && rollResult.contains(str))
             {
+                if(++uniqueRollCount > kMaxUniqueRolls)
+                {
+                    isValid(false, Dice::ERROR_CODE::ENDLESS_LOOP_ERROR,
+                            QObject::tr("Unique-roll loop exceeded %1 iterations; not enough unique values")
+                                .arg(kMaxUniqueRolls));
+                    break;
+                }
                 die->roll(false);
+                if(die->getValue() - 1 >= m_values.size())
+                    break;
                 str= m_values[die->getValue() - 1];
             }
-            rollResult << str;
+            if(die->getValue() - 1 < m_values.size())
+                rollResult << m_values[die->getValue() - 1];
         }
     }
     else
     {
         Q_ASSERT(m_values.size() == m_rangeList.size());
+        // Safety cap: the die's range spans up to the largest range end, but
+        // only values inside a valid range are accepted. If the valid ranges
+        // are sparse relative to that span, each roll has a tiny chance of
+        // being accepted and this loop can run for a very long time (effectively
+        // hanging). Cap the number of rolls and report an error instead.
+        constexpr int kMaxRolls= 100000;
+        int rollCount= 0;
         bool found= false;
         while(!found)
         {
+            if(++rollCount > kMaxRolls)
+            {
+                isValid(false, Dice::ERROR_CODE::ENDLESS_LOOP_ERROR,
+                        QObject::tr("Roll loop exceeded %1 iterations; the valid ranges are too sparse")
+                            .arg(kMaxRolls));
+                break;
+            }
             int i= 0;
             for(Range& range : m_rangeList)
             {
                 auto it= std::find(m_rangeIndexResult.begin(), m_rangeIndexResult.end(), i);
-                auto isValid= range.hasValid(die, false);
-                if((isValid && !m_unique) || (isValid && it == m_rangeIndexResult.end()))
+                auto isValidRange= range.hasValid(die, false);
+                if((isValidRange && !m_unique) || (isValidRange && it == m_rangeIndexResult.end()))
                 {
                     m_rangeIndexResult.push_back(i);
                     rollResult << m_values[i];

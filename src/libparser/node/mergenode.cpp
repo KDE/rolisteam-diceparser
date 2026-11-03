@@ -35,8 +35,12 @@ int findDistance(const std::vector<ExecutionNode*>& startList, MergeNode* node)
     for(auto start : startList)
     {
         auto temp= start;
-        while(temp != nullptr)
+        // guard against a cyclic "next" chain (corrupted tree): without it
+        // a cycle that does not pass through the merge node would spin here
+        QSet<const ExecutionNode*> visited;
+        while(temp != nullptr && !visited.contains(temp))
         {
+            visited.insert(temp);
             if(temp == node)
                 return i;
             temp= temp->getNextNode();
@@ -76,24 +80,28 @@ void MergeNode::run(ExecutionNode* previous)
     if(instId != 0)
     {
         Result* tmpResult= previous->getResult();
-        while(nullptr != tmpResult)
-        {
-            DiceResult* dice= dynamic_cast<DiceResult*>(tmpResult);
-            if(nullptr != dice && dice != m_diceResult)
-            {
-                m_diceResult->setHomogeneous(false);
+        if(walkResultPreviousChain(tmpResult,
+                                   [&](Result* tmpResult)
+                                   {
+                                       DiceResult* dice= dynamic_cast<DiceResult*>(tmpResult);
+                                       if(nullptr != dice && dice != m_diceResult)
+                                       {
+                                           m_diceResult->setHomogeneous(false);
 
-                for(auto& die : dice->getResultList())
-                {
-                    if(!m_diceResult->getResultList().contains(die) && (!die->hasBeenDisplayed()))
-                    {
-                        Die* tmpdie= new Die(*die);
-                        die->displayed();
-                        m_diceResult->insertResult(tmpdie);
-                    }
-                }
-            }
-            tmpResult= tmpResult->getPrevious();
+                                           for(auto& die : dice->getResultList())
+                                           {
+                                               if(!m_diceResult->getResultList().contains(die) && (!die->hasBeenDisplayed()))
+                                               {
+                                                   Die* tmpdie= new Die(*die);
+                                                   die->displayed();
+                                                   m_diceResult->insertResult(tmpdie);
+                                               }
+                                           }
+                                       }
+                                   }))
+        {
+            isValid(false, Dice::ERROR_CODE::ENDLESS_LOOP_ERROR,
+                    tr("Endless loop detected in the result chain"));
         }
     }
 
@@ -105,10 +113,16 @@ void MergeNode::run(ExecutionNode* previous)
 ExecutionNode* MergeNode::getLatestNode(ExecutionNode* node)
 {
     ExecutionNode* next= node;
-    while(nullptr != next->getNextNode() && (next->getNextNode() != this))
+    // guard against a cyclic "next" chain (corrupted tree): a cycle that
+    // does not pass through the merge node would make this walk endless
+    QSet<const ExecutionNode*> visited;
+    visited.insert(next);
+    while(nullptr != next->getNextNode() && (next->getNextNode() != this)
+          && !visited.contains(next->getNextNode()))
     {
         // qDebug() << "find latest node" << next->toString(true) << next->getNextNode()->toString(true);
         next= next->getNextNode();
+        visited.insert(next);
     }
     return next;
 }

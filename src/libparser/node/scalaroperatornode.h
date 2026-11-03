@@ -73,10 +73,11 @@ public:
      */
     void generateDotTree(QString& s) override;
     /**
-     * @brief getErrorList
-     * @return
+     * @brief mergeSubtreeErrors
+     * Merges the errors of the internal expression chain and of the
+     * downstream "next" chain (see ExecutionNode::mergeSubtreeErrors).
      */
-    virtual QMap<Dice::ERROR_CODE, QString> getExecutionErrorMap() override;
+    virtual void mergeSubtreeErrors(QSet<const ExecutionNode*>& onPath) override;
     /**
      * @brief getArithmeticOperator
      * @return

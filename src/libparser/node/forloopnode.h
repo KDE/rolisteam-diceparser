@@ -20,6 +20,7 @@ class ForLoopNode : public ExecutionNode
 {
 public:
     ForLoopNode();
+    ~ForLoopNode();
     void run(ExecutionNode* previous);
 
     void setInternal(ExecutionNode* internal);
@@ -31,6 +32,11 @@ public:
 private:
     std::unique_ptr<ExecutionNode> m_internal;
     DiceResult* m_diceResult;
+    // stable "previous" node passed to the internal chain during run():
+    // the internal nodes store it in their m_previousNode, so it must outlive
+    // the run() call (a stack-local MockNode used to leave dangling pointers)
+    MockNode m_mockNode;
+    DiceResult m_mockDiceResult;
 };
 
 #endif // FORLOOPNODE_H

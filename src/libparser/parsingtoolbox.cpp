@@ -170,8 +170,12 @@ Dice::CONDITION_STATE ParsingToolBox::isValidValidator(ExecutionNode* previous, 
 template <typename T>
 T* ParsingToolBox::getNode(ExecutionNode* previous)
 {
-    while(nullptr != previous)
+    // guard against a cyclic "previous" chain (corrupted tree): without it
+    // the walk would never terminate
+    QSet<const ExecutionNode*> visited;
+    while(nullptr != previous && !visited.contains(previous))
     {
+        visited.insert(previous);
         auto node= dynamic_cast<T*>(previous);
         if(nullptr != node)
         {
