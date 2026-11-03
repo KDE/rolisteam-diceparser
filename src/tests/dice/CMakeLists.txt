@@ -9,6 +9,17 @@ target_link_libraries(test_dice PUBLIC Qt6::Core Qt6::Gui Qt6::Test PRIVATE dice
 target_include_directories(test_dice PRIVATE ../../libparser/include ../../libparser/ ../../libparser/node ../../libparser/result)
 add_test(NAME tst_diceparser COMMAND test_dice)
 
+# Coverage-focused suite: exercises code paths the main suite does not reach.
+add_executable(test_coverage tst_coverage.cpp)
+target_link_libraries(test_coverage PUBLIC Qt6::Core Qt6::Gui Qt6::Test PRIVATE diceparser_shared)
+target_include_directories(test_coverage PRIVATE ../../libparser/include ../../libparser/ ../../libparser/node ../../libparser/result)
+# DiceRoller lives in the QML-facing library, built only when QtQml is available.
+if(TARGET diceparser_qobject)
+    target_link_libraries(test_coverage PRIVATE diceparser_qobject)
+    target_compile_definitions(test_coverage PRIVATE HAVE_DICEPARSER_QOBJECT)
+endif()
+add_test(NAME tst_coverage COMMAND test_coverage)
+
 # Standalone benchmark (speed / memory / randomness). Branch agnostic: it
 # compiles against both the Qt and the standard C++ library.
 set(bench_source dice_benchmark.cpp)
