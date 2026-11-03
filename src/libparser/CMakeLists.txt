@@ -30,6 +30,11 @@ SET( dice_sources
     ${CMAKE_CURRENT_SOURCE_DIR}/operationcondition.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/die.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/parsingtoolbox.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/parsingtoolbox_lexical.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/parsingtoolbox_operators.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/parsingtoolbox_nodes.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/parsingtoolbox_result.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/parsingtoolbox_substitution.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/dicealias.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/result/result.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/result/scalarresult.cpp

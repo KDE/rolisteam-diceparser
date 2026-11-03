@@ -65,6 +65,11 @@ SET( diceGui_sources
    ../operationcondition.cpp
    ../die.cpp
    ../parsingtoolbox.cpp
+   ../parsingtoolbox_lexical.cpp
+   ../parsingtoolbox_operators.cpp
+   ../parsingtoolbox_nodes.cpp
+   ../parsingtoolbox_result.cpp
+   ../parsingtoolbox_substitution.cpp
    ../dicealias.cpp
    ../result/result.cpp
    ../result/scalarresult.cpp
