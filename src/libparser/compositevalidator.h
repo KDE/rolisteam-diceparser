@@ -24,7 +24,7 @@
 
 #include <QList>
 #include <QString>
-#include <QVector>
+#include <QList>
 #include <Qt>
 
 #include "validator.h"
@@ -47,7 +47,7 @@ public:
 
     virtual qint64 hasValid(Die* b, bool recursive, bool unhighlight= false) const override;
 
-    void setOperationList(const QVector<LogicOperation>& m);
+    void setOperationList(const QList<LogicOperation>& m);
     void setValidatorList(const QList<Validator*>& valids);
 
     QString toString() override;
@@ -57,7 +57,7 @@ public:
     virtual Validator* getCopy() const override;
 
 private:
-    QVector<LogicOperation> m_operators;
+    QList<LogicOperation> m_operators;
     QList<Validator*> m_validatorList;
 };
 

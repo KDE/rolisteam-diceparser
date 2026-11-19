@@ -52,7 +52,7 @@
 #include "testnode.h"
 #include "validatorlist.h"
 
-void makeResult(DiceResult& result, const QVector<int>& values, const QVector<int>& subvalues= QVector<int>(),
+void makeResult(DiceResult& result, const QList<int>& values, const QList<int>& subvalues= QList<int>(),
                 int base= 1, int max= 10)
 {
     int i= 0;
@@ -74,7 +74,7 @@ void makeResult(DiceResult& result, const QVector<int>& values, const QVector<in
     }
 }
 
-void makeResultExplode(DiceResult& result, const QVector<int>& values)
+void makeResultExplode(DiceResult& result, const QList<int>& values)
 {
     auto die= new Die();
     die->setBase(1);
@@ -86,8 +86,8 @@ void makeResultExplode(DiceResult& result, const QVector<int>& values)
     result.insertResult(die);
 }
 
-ValidatorList* makeValidator(QVector<int> number, Dice::CompareOperator op,
-                             QVector<Dice::LogicOperation> vector= QVector<Dice::LogicOperation>())
+ValidatorList* makeValidator(QList<int> number, Dice::CompareOperator op,
+                             QList<Dice::LogicOperation> vector= QList<Dice::LogicOperation>())
 {
     ValidatorList* list= new ValidatorList();
     QList<Validator*> validList;
@@ -629,7 +629,7 @@ void TestDice::dangerousCommandsTest_data()
 
 void TestDice::keepTest()
 {
-    QFETCH(QVector<int>, values);
+    QFETCH(QList<int>, values);
     QFETCH(int, keep);
     QFETCH(int, score);
     QFETCH(bool, error);
@@ -663,22 +663,22 @@ void TestDice::keepTest()
 
 void TestDice::keepTest_data()
 {
-    QTest::addColumn<QVector<int>>("values");
+    QTest::addColumn<QList<int>>("values");
     QTest::addColumn<int>("keep");
     QTest::addColumn<int>("score");
     QTest::addColumn<bool>("error");
 
-    QTest::addRow("cmd1") << QVector<int>({10, 9, 2}) << 1 << 10 << false;
-    QTest::addRow("cmd2") << QVector<int>({10, 9, 2}) << 2 << 19 << false;
-    QTest::addRow("cmd3") << QVector<int>({10, 9, 2}) << 3 << 21 << false;
-    QTest::addRow("cmd4") << QVector<int>({10, 9, 2}) << 4 << 0 << true;
+    QTest::addRow("cmd1") << QList<int>({10, 9, 2}) << 1 << 10 << false;
+    QTest::addRow("cmd2") << QList<int>({10, 9, 2}) << 2 << 19 << false;
+    QTest::addRow("cmd3") << QList<int>({10, 9, 2}) << 3 << 21 << false;
+    QTest::addRow("cmd4") << QList<int>({10, 9, 2}) << 4 << 0 << true;
 }
 
 void TestDice::sortTest()
 {
-    QFETCH(QVector<int>, values);
+    QFETCH(QList<int>, values);
     QFETCH(bool, ascending);
-    QFETCH(QVector<int>, scores);
+    QFETCH(QList<int>, scores);
 
     TestNode node;
     SortResultNode sortN;
@@ -709,30 +709,30 @@ void TestDice::sortTest()
 
 void TestDice::sortTest_data()
 {
-    QTest::addColumn<QVector<int>>("values");
+    QTest::addColumn<QList<int>>("values");
     QTest::addColumn<bool>("ascending");
-    QTest::addColumn<QVector<int>>("scores");
+    QTest::addColumn<QList<int>>("scores");
 
-    QTest::addRow("cmd1") << QVector<int>({10, 9, 2}) << true << QVector<int>({2, 9, 10});
-    QTest::addRow("cmd2") << QVector<int>({1, 2, 3}) << false << QVector<int>({3, 2, 1});
-    QTest::addRow("cmd3") << QVector<int>({10, 9, 2}) << false << QVector<int>({10, 9, 2});
-    QTest::addRow("cmd4") << QVector<int>({2, 9, 10}) << true << QVector<int>({2, 9, 10});
-    QTest::addRow("cmd5") << QVector<int>({1, 25, 10}) << false << QVector<int>({25, 10, 1});
-    QTest::addRow("cmd6") << QVector<int>({10, 2, 100}) << false << QVector<int>({100, 10, 2});
+    QTest::addRow("cmd1") << QList<int>({10, 9, 2}) << true << QList<int>({2, 9, 10});
+    QTest::addRow("cmd2") << QList<int>({1, 2, 3}) << false << QList<int>({3, 2, 1});
+    QTest::addRow("cmd3") << QList<int>({10, 9, 2}) << false << QList<int>({10, 9, 2});
+    QTest::addRow("cmd4") << QList<int>({2, 9, 10}) << true << QList<int>({2, 9, 10});
+    QTest::addRow("cmd5") << QList<int>({1, 25, 10}) << false << QList<int>({25, 10, 1});
+    QTest::addRow("cmd6") << QList<int>({10, 2, 100}) << false << QList<int>({100, 10, 2});
 }
 
 void TestDice::countTest()
 {
-    QFETCH(QVector<int>, values);
-    QFETCH(QVector<int>, condition);
+    QFETCH(QList<int>, values);
+    QFETCH(QList<int>, condition);
     QFETCH(int, score);
-    QFETCH(QVector<int>, subvalues);
+    QFETCH(QList<int>, subvalues);
     QFETCH(int, boolOp);
 
     TestNode node;
     CountExecuteNode countN;
 
-    QVector<Dice::LogicOperation> vector;
+    QList<Dice::LogicOperation> vector;
 
     bool first= true;
     for(const auto& i : condition)
@@ -765,23 +765,23 @@ void TestDice::countTest()
 
 void TestDice::countTest_data()
 {
-    QTest::addColumn<QVector<int>>("values");
-    QTest::addColumn<QVector<int>>("condition");
+    QTest::addColumn<QList<int>>("values");
+    QTest::addColumn<QList<int>>("condition");
     QTest::addColumn<int>("score");
-    QTest::addColumn<QVector<int>>("subvalues");
+    QTest::addColumn<QList<int>>("subvalues");
     QTest::addColumn<int>("boolOp");
 
     // clang-format off
-    QTest::addRow("cmd1") << QVector<int>({10, 9, 2}) << QVector<int>({3}) << 2 << QVector<int>() << static_cast<int>(Dice::CompareOperator::GreaterThan);
-    QTest::addRow("cmd2") << QVector<int>({1, 2, 3})  << QVector<int>({3}) << 0 << QVector<int>() << static_cast<int>(Dice::CompareOperator::GreaterThan);
-    QTest::addRow("cmd3") << QVector<int>({10, 7, 4}) << QVector<int>({7}) << 3 << QVector<int>({10, 10, 2}) << static_cast<int>(Dice::CompareOperator::GreaterThan);
-    QTest::addRow("cmd4") << QVector<int>({1, 1, 6}) << QVector<int>({1,6}) << 3 << QVector<int>() << static_cast<int>(Dice::CompareOperator::Equal);
+    QTest::addRow("cmd1") << QList<int>({10, 9, 2}) << QList<int>({3}) << 2 << QList<int>() << static_cast<int>(Dice::CompareOperator::GreaterThan);
+    QTest::addRow("cmd2") << QList<int>({1, 2, 3})  << QList<int>({3}) << 0 << QList<int>() << static_cast<int>(Dice::CompareOperator::GreaterThan);
+    QTest::addRow("cmd3") << QList<int>({10, 7, 4}) << QList<int>({7}) << 3 << QList<int>({10, 10, 2}) << static_cast<int>(Dice::CompareOperator::GreaterThan);
+    QTest::addRow("cmd4") << QList<int>({1, 1, 6}) << QList<int>({1,6}) << 3 << QList<int>() << static_cast<int>(Dice::CompareOperator::Equal);
     // clang-format on
 }
 
 void TestDice::rerollTest()
 {
-    QFETCH(QVector<int>, values);
+    QFETCH(QList<int>, values);
     QFETCH(int, condition);
     QFETCH(bool, different);
 
@@ -792,7 +792,7 @@ void TestDice::rerollTest()
     makeResult(result, values);
     node.setResult(&result);
 
-    auto validator= makeValidator(QVector<int>() << condition, Dice::CompareOperator::GreaterThan);
+    auto validator= makeValidator(QList<int>() << condition, Dice::CompareOperator::GreaterThan);
     reroll.setValidatorList(validator);
     node.setNextNode(&reroll);
 
@@ -815,17 +815,17 @@ void TestDice::rerollTest()
 
 void TestDice::rerollTest_data()
 {
-    QTest::addColumn<QVector<int>>("values");
+    QTest::addColumn<QList<int>>("values");
     QTest::addColumn<int>("condition");
     QTest::addColumn<bool>("different");
 
-    QTest::addRow("cmd1") << QVector<int>({8, 9, 2}) << 10 << false;
-    QTest::addRow("cmd2") << QVector<int>({0, 0, 0}) << -1 << true;
+    QTest::addRow("cmd1") << QList<int>({8, 9, 2}) << 10 << false;
+    QTest::addRow("cmd2") << QList<int>({0, 0, 0}) << -1 << true;
 }
 
 void TestDice::explodeTest()
 {
-    QFETCH(QVector<int>, values);
+    QFETCH(QList<int>, values);
     QFETCH(int, condition);
     QFETCH(bool, different);
 
@@ -836,7 +836,7 @@ void TestDice::explodeTest()
     makeResult(result, values);
     node.setResult(&result);
 
-    auto validator= makeValidator(QVector<int>() << condition, Dice::CompareOperator::Equal);
+    auto validator= makeValidator(QList<int>() << condition, Dice::CompareOperator::Equal);
     explode.setValidatorList(validator);
     node.setNextNode(&explode);
 
@@ -859,17 +859,17 @@ void TestDice::explodeTest()
 
 void TestDice::explodeTest_data()
 {
-    QTest::addColumn<QVector<int>>("values");
+    QTest::addColumn<QList<int>>("values");
     QTest::addColumn<int>("condition");
     QTest::addColumn<bool>("different");
 
-    QTest::addRow("cmd1") << QVector<int>({8, 9, 2}) << 10 << false;
-    QTest::addRow("cmd2") << QVector<int>({0, 0, 0}) << 0 << true;
+    QTest::addRow("cmd1") << QList<int>({8, 9, 2}) << 10 << false;
+    QTest::addRow("cmd2") << QList<int>({0, 0, 0}) << 0 << true;
 }
 
 void TestDice::rerollUntilTest()
 {
-    QFETCH(QVector<int>, values);
+    QFETCH(QList<int>, values);
     QFETCH(int, condition);
     QFETCH(bool, different);
 
@@ -877,10 +877,10 @@ void TestDice::rerollUntilTest()
     RerollDiceNode reroll(false, false);
 
     DiceResult result;
-    makeResult(result, values, QVector<int>(), 0);
+    makeResult(result, values, QList<int>(), 0);
     node.setResult(&result);
 
-    auto validator= makeValidator(QVector<int>() << condition, Dice::CompareOperator::Equal);
+    auto validator= makeValidator(QList<int>() << condition, Dice::CompareOperator::Equal);
     reroll.setValidatorList(validator);
     node.setNextNode(&reroll);
 
@@ -901,17 +901,17 @@ void TestDice::rerollUntilTest()
 }
 void TestDice::rerollUntilTest_data()
 {
-    QTest::addColumn<QVector<int>>("values");
+    QTest::addColumn<QList<int>>("values");
     QTest::addColumn<int>("condition");
     QTest::addColumn<bool>("different");
 
-    QTest::addRow("cmd1") << QVector<int>({8, 9, 2}) << 10 << false;
-    QTest::addRow("cmd2") << QVector<int>({0, 0, 0}) << 0 << true;
+    QTest::addRow("cmd1") << QList<int>({8, 9, 2}) << 10 << false;
+    QTest::addRow("cmd2") << QList<int>({0, 0, 0}) << 0 << true;
 }
 
 void TestDice::rerollAddTest()
 {
-    QFETCH(QVector<int>, values);
+    QFETCH(QList<int>, values);
     QFETCH(int, condition);
     QFETCH(bool, different);
 
@@ -922,7 +922,7 @@ void TestDice::rerollAddTest()
     makeResult(result, values);
     node.setResult(&result);
 
-    auto validator= makeValidator(QVector<int>() << condition, Dice::CompareOperator::Equal);
+    auto validator= makeValidator(QList<int>() << condition, Dice::CompareOperator::Equal);
     reroll.setValidatorList(validator);
     node.setNextNode(&reroll);
 
@@ -944,12 +944,12 @@ void TestDice::rerollAddTest()
 }
 void TestDice::rerollAddTest_data()
 {
-    QTest::addColumn<QVector<int>>("values");
+    QTest::addColumn<QList<int>>("values");
     QTest::addColumn<int>("condition");
     QTest::addColumn<bool>("different");
 
-    QTest::addRow("cmd1") << QVector<int>({8, 9, 2}) << 10 << false;
-    QTest::addRow("cmd2") << QVector<int>({0, 0, 0}) << 0 << true;
+    QTest::addRow("cmd1") << QList<int>({8, 9, 2}) << 10 << false;
+    QTest::addRow("cmd2") << QList<int>({0, 0, 0}) << 0 << true;
 }
 
 void TestDice::mergeTest() {}
@@ -957,7 +957,7 @@ void TestDice::mergeTest_data() {}
 
 void TestDice::ifTest()
 {
-    QFETCH(QVector<int>, values);
+    QFETCH(QList<int>, values);
     QFETCH(int, condition);
     QFETCH(int, valCondition);
     QFETCH(QString, expectedResult);
@@ -980,7 +980,7 @@ void TestDice::ifTest()
     ifNode.setInstructionTrue(&trueNode);
     ifNode.setInstructionFalse(&falseNode);
 
-    auto validator= makeValidator(QVector<int>() << valCondition, Dice::CompareOperator::Equal);
+    auto validator= makeValidator(QList<int>() << valCondition, Dice::CompareOperator::Equal);
     ifNode.setValidatorList(validator);
     node.setNextNode(&ifNode);
 
@@ -994,7 +994,7 @@ void TestDice::ifTest()
 }
 void TestDice::ifTest_data()
 {
-    QTest::addColumn<QVector<int>>("values");
+    QTest::addColumn<QList<int>>("values");
     QTest::addColumn<int>("condition");
     QTest::addColumn<int>("valCondition");
     QTest::addColumn<QString>("expectedResult");
@@ -1005,21 +1005,21 @@ void TestDice::ifTest_data()
     int allOfThem= 3;
     int onScalar= 4;
 
-    QTest::addRow("cmd1") << QVector<int>({8, 9, 2}) << onEach << 0 << "False";
-    QTest::addRow("cmd2") << QVector<int>({2, 2, 2}) << onEach << 2 << "True";
+    QTest::addRow("cmd1") << QList<int>({8, 9, 2}) << onEach << 0 << "False";
+    QTest::addRow("cmd2") << QList<int>({2, 2, 2}) << onEach << 2 << "True";
 
-    QTest::addRow("cmd3") << QVector<int>({0, 0, 0}) << oneOfThem << 10 << "False";
-    QTest::addRow("cmd4") << QVector<int>({10, 9, 5}) << oneOfThem << 10 << "True";
-    QTest::addRow("cmd5") << QVector<int>({9, 9, 9}) << oneOfThem << 9 << "True";
+    QTest::addRow("cmd3") << QList<int>({0, 0, 0}) << oneOfThem << 10 << "False";
+    QTest::addRow("cmd4") << QList<int>({10, 9, 5}) << oneOfThem << 10 << "True";
+    QTest::addRow("cmd5") << QList<int>({9, 9, 9}) << oneOfThem << 9 << "True";
 
-    QTest::addRow("cmd6") << QVector<int>({8, 9, 2}) << allOfThem << 1 << "False";
-    QTest::addRow("cmd7") << QVector<int>({8, 9, 2}) << allOfThem << 9 << "False";
-    QTest::addRow("cmd8") << QVector<int>({8, 8, 8}) << allOfThem << 8 << "True";
+    QTest::addRow("cmd6") << QList<int>({8, 9, 2}) << allOfThem << 1 << "False";
+    QTest::addRow("cmd7") << QList<int>({8, 9, 2}) << allOfThem << 9 << "False";
+    QTest::addRow("cmd8") << QList<int>({8, 8, 8}) << allOfThem << 8 << "True";
 
-    QTest::addRow("cmd9") << QVector<int>({25, 8, 14}) << onScalar << 1 << "False";
-    QTest::addRow("cmd10") << QVector<int>({25, 8, 14}) << onScalar << 47 << "True";
+    QTest::addRow("cmd9") << QList<int>({25, 8, 14}) << onScalar << 1 << "False";
+    QTest::addRow("cmd10") << QList<int>({25, 8, 14}) << onScalar << 47 << "True";
 
-    // QTest::addRow("cmd11") << QVector<int>({25, 8, 14}) << onEachValue << 47 <<
+    // QTest::addRow("cmd11") << QList<int>({25, 8, 14}) << onEachValue << 47 <<
     // "True";
 }
 
@@ -1060,8 +1060,8 @@ void TestDice::filterTest_data()
 
 void TestDice::uniqueTest()
 {
-    QFETCH(QVector<int>, values);
-    QFETCH(QVector<int>, expected);
+    QFETCH(QList<int>, values);
+    QFETCH(QList<int>, expected);
 
     TestNode node;
     UniqueNode unique;
@@ -1074,7 +1074,7 @@ void TestDice::uniqueTest()
     node.run(nullptr);
 
     auto list= dynamic_cast<DiceResult*>(unique.getResult())->getResultList();
-    QVector<int> resultVal;
+    QList<int> resultVal;
 
     std::transform(list.begin(), list.end(), std::back_inserter(resultVal), [](Die* die) { return die->getValue(); });
 
@@ -1083,16 +1083,16 @@ void TestDice::uniqueTest()
 
 void TestDice::uniqueTest_data()
 {
-    QTest::addColumn<QVector<int>>("values");
-    QTest::addColumn<QVector<int>>("expected");
+    QTest::addColumn<QList<int>>("values");
+    QTest::addColumn<QList<int>>("expected");
 
-    QTest::addRow("cmd1") << QVector<int>({8, 4, 2, 8}) << QVector<int>({8, 4, 2});
-    QTest::addRow("cmd2") << QVector<int>({8, 4, 2}) << QVector<int>({8, 4, 2});
+    QTest::addRow("cmd1") << QList<int>({8, 4, 2, 8}) << QList<int>({8, 4, 2});
+    QTest::addRow("cmd2") << QList<int>({8, 4, 2}) << QList<int>({8, 4, 2});
 }
 
 void TestDice::spreadTest()
 {
-    QFETCH(QVector<int>, values);
+    QFETCH(QList<int>, values);
 
     TestNode node;
     SplitNode split;
@@ -1113,9 +1113,9 @@ void TestDice::spreadTest()
 
 void TestDice::spreadTest_data()
 {
-    QTest::addColumn<QVector<int>>("values");
+    QTest::addColumn<QList<int>>("values");
 
-    QTest::addRow("cmd1") << QVector<int>({8, 4, 2});
+    QTest::addRow("cmd1") << QList<int>({8, 4, 2});
 }
 
 void TestDice::groupTest()
@@ -1170,7 +1170,7 @@ void TestDice::bindTest_data()
 
 void TestDice::occurenceTest()
 {
-    QFETCH(QVector<int>, values);
+    QFETCH(QList<int>, values);
     QFETCH(int, condition);
     QFETCH(QString, expected);
 
@@ -1181,7 +1181,7 @@ void TestDice::occurenceTest()
     makeResult(result, values);
     node.setResult(&result);
 
-    auto validator= makeValidator(QVector<int>() << condition, Dice::CompareOperator::GreaterThan);
+    auto validator= makeValidator(QList<int>() << condition, Dice::CompareOperator::GreaterThan);
     count.setValidatorList(validator);
     node.setNextNode(&count);
 
@@ -1193,12 +1193,12 @@ void TestDice::occurenceTest()
 }
 void TestDice::occurenceTest_data()
 {
-    QTest::addColumn<QVector<int>>("values");
+    QTest::addColumn<QList<int>>("values");
     QTest::addColumn<int>("condition");
     QTest::addColumn<QString>("expected");
 
-    QTest::addRow("cmd1") << QVector<int>({8, 8, 2}) << 7 << "2x8";
-    QTest::addRow("cmd2") << QVector<int>({0, 0, 0}) << 1 << "No matching result";
+    QTest::addRow("cmd1") << QList<int>({8, 8, 2}) << 7 << "2x8";
+    QTest::addRow("cmd2") << QList<int>({0, 0, 0}) << 1 << "No matching result";
 }
 
 void TestDice::ifCommandTest()
@@ -1312,7 +1312,7 @@ void TestDice::switchCaseTest()
         ValidatorList* validatorList= nullptr;
         if(i < threshold.size())
         {
-            validatorList= makeValidator(QVector<int>{threshold[i]}, operatorList[i]);
+            validatorList= makeValidator(QList<int>{threshold[i]}, operatorList[i]);
         }
         auto stringNode= new StringNode();
         stringNode->setString(val);

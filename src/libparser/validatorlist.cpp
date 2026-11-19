@@ -276,7 +276,7 @@ Dice::CONDITION_STATE ValidatorList::isValidRangeSize(const std::pair<qint64, qi
     return val;
 }
 
-void ValidatorList::setOperationList(const QVector<Dice::LogicOperation>& m)
+void ValidatorList::setOperationList(const QList<Dice::LogicOperation>& m)
 {
     m_operators= m;
 }

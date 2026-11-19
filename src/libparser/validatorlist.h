@@ -24,7 +24,7 @@
 
 #include <QList>
 #include <QString>
-#include <QVector>
+#include <QList>
 #include <Qt>
 
 #include <diceparser/diceparserhelper.h>
@@ -80,7 +80,7 @@ public:
 
     virtual qint64 hasValid(Die* b, bool recursive, bool unhighlight= false) const;
 
-    void setOperationList(const QVector<Dice::LogicOperation>& m);
+    void setOperationList(const QList<Dice::LogicOperation>& m);
     void setValidators(const QList<Validator*>& valids);
 
     QString toString();
@@ -94,7 +94,7 @@ public:
     const QList<Validator*>& validators() const;
 
 private:
-    QVector<Dice::LogicOperation> m_operators;
+    QList<Dice::LogicOperation> m_operators;
     QList<Validator*> m_validatorList;
 };
 

@@ -179,7 +179,7 @@ Dice::CONDITION_STATE CompositeValidator::isValidRangeSize(const std::pair<qint6
     return val;
 }
 
-void CompositeValidator::setOperationList(const QVector<LogicOperation>& m)
+void CompositeValidator::setOperationList(const QList<LogicOperation>& m)
 {
     m_operators= m;
 }

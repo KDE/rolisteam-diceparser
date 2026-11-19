@@ -45,7 +45,7 @@ public:
     void setValidatorList(ValidatorList* validator);
 
 private:
-    void runForStringResult(const std::map<qint64, qint64>& mapOccurence, QVector<qint64>& vec);
+    void runForStringResult(const std::map<qint64, qint64>& mapOccurence, QList<qint64>& vec);
     void runForDiceResult(const std::map<qint64, qint64>& mapOccurence);
 
 private:

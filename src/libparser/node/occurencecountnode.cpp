@@ -21,7 +21,7 @@
 #include "result/diceresult.h"
 #include "result/stringresult.h"
 #include "validatorlist.h"
-#include <QVector>
+#include <QList>
 
 OccurenceCountNode::OccurenceCountNode() : ExecutionNode("%1 [label=\"OccurenceCountNode\"]") {}
 
@@ -38,7 +38,7 @@ void OccurenceCountNode::run(ExecutionNode* previous)
         return;
 
     auto const& diceList= previousDiceResult->getResultList();
-    QVector<qint64> vec;
+    QList<qint64> vec;
 
     for(auto dice : diceList)
     {
@@ -103,7 +103,7 @@ void OccurenceCountNode::setValidatorList(ValidatorList* validatorlist)
 {
     m_validatorList= validatorlist;
 }
-void OccurenceCountNode::runForStringResult(const std::map<qint64, qint64>& mapOccurence, QVector<qint64>& vec)
+void OccurenceCountNode::runForStringResult(const std::map<qint64, qint64>& mapOccurence, QList<qint64>& vec)
 {
     m_stringResult= new StringResult();
     m_result= m_stringResult;

@@ -371,7 +371,7 @@ ValidatorList* ParsingToolBox::readValidatorList(QString& str)
     Validator* tmp= readValidator(str, expectSquareBrasket);
     Dice::LogicOperation opLogic;
 
-    QVector<Dice::LogicOperation> operators;
+    QList<Dice::LogicOperation> operators;
     QList<Validator*> validatorList;
     bool isOK{true};
     while(nullptr != tmp)
@@ -393,7 +393,7 @@ ValidatorList* ParsingToolBox::readValidatorList(QString& str)
             else
             {
                 // addError(Dice::ERROR_CODE::BAD_SYNTAXE,
-                //        QStringLiteral("Syntax Error: no closing square bracket: %1").arg(str));
+                //        QStringLiteral("Syntax Error: no closing square bracket: %1").arg(str));
             }
             validatorList.append(tmp);
             tmp= nullptr;
