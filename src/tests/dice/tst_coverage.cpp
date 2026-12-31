@@ -17,6 +17,8 @@
  *   59 Temple Place - Suite 330, Boston, MA  02111-1307, USA.             *
  ***************************************************************************/
 
+#include <memory>
+
 #include <QtCore/QCoreApplication>
 #include <QtCore/QString>
 #include <QtCore/QThread>
@@ -841,9 +843,13 @@ void TestCoverage::explodeTest_data()
     QTest::newRow("explode with limit") << "1d6e(2)[=6]" << 50 << true;
     // 200 rolls: the probability of never exploding is (5/6)^200, ~1e-16.
     QTest::newRow("explode without limit") << "1d6e[=6]" << 200 << true;
-    // A condition that is always true on d[6,6] is rejected at parse time:
-    // it would cause an endless loop (documents the ALWAYSTRUE check).
-    QTest::newRow("explode endless loop rejected") << "1D[6..6]e(2)[=6]" << 1 << false;
+    // An always-true condition on a fixed d[6,6] with an *unbounded* explode
+    // is rejected at parse time: it would cause an endless loop (documents
+    // the ALWAYSTRUE check).
+    QTest::newRow("explode endless loop rejected") << "1D[6..6]e[=6]" << 1 << false;
+    // A bounded explode (e(2)) terminates after two explosions, so it is
+    // accepted even on a fixed die (the hasLimit exemption).
+    QTest::newRow("explode bounded on fixed die") << "1D[6..6]e(2)[=6]" << 50 << true;
 }
 
 // ---------------------------------------------------------------------------
