@@ -1848,7 +1848,7 @@ bool ParsingToolBox::readOption(QString& str, ExecutionNode* previous) //,
                 auto validatorList= readValidatorList(str);
                 if(nullptr != validatorList)
                 {
-                    if(Dice::CONDITION_STATE::ALWAYSTRUE == isValidValidator(previous, validatorList))
+                    if(Dice::CONDITION_STATE::ALWAYSTRUE == isValidValidator(previous, validatorList) && !hasLimit)
                     {
                         m_errorMap.insert(Dice::ERROR_CODE::ENDLESS_LOOP_ERROR,
                                           QObject::tr("This condition %1 introduces an endless loop. Please, change it")

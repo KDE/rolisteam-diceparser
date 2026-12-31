@@ -78,7 +78,7 @@ void ExplodeDiceNode::run(ExecutionNode* previous)
         static QHash<Die*, qint64> explodePerDice;
         auto validity
             = m_validatorList->isValidRangeSize(std::make_pair<qint64, qint64>(die->getBase(), die->getMaxValue()));
-        isValid(Dice::CONDITION_STATE::ALWAYSTRUE == validity, Dice::ERROR_CODE::ENDLESS_LOOP_ERROR,
+        isValid(Dice::CONDITION_STATE::ALWAYSTRUE == validity && !m_limit, Dice::ERROR_CODE::ENDLESS_LOOP_ERROR,
                 QObject::tr("Condition (%1) cause an endless loop with this dice: %2")
                     .arg(toString(true))
                     .arg(QStringLiteral("d[%1,%2]")
