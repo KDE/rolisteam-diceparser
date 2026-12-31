@@ -18,24 +18,43 @@ void AbstractCardNode::runCardSelection()
         m_selectDeckNode->run(nullptr);
 }
 
-CardResult* AbstractCardNode::getPreviousCardResult(ExecutionNode* previous)
+QMap<Dice::ERROR_CODE, QString> AbstractCardNode::getExecutionErrorMap()
 {
+    // The base implementation merges the errors of the next-node chain only.
+    // The deck selector lives outside of that chain, so its errors (e.g. an
+    // unknown deck name) are merged in here to stay visible.
+    auto map= ExecutionNode::getExecutionErrorMap();
     if(m_selectDeckNode)
     {
-        return dynamic_cast<CardResult*>(m_selectDeckNode->getResult());
+        auto selectorErrors= m_selectDeckNode->getExecutionErrorMap();
+        for(auto it= selectorErrors.constBegin(); it != selectorErrors.constEnd(); ++it)
+            map.insert(it.key(), it.value());
     }
-    else if(previous)
+    return map;
+}
+
+CardResult* AbstractCardNode::getPreviousCardResult(ExecutionNode* previous)
+{
+    // The state produced by the previous nodes wins over the deck selector: it
+    // allows chained operations (draw, shuffle, cut, insert, ...) to act on the
+    // same deck state instead of restarting from a fresh deck.
+    if(previous)
     {
-        while(previous)
+        auto walk= previous;
+        while(walk)
         {
-            auto previousResult= previous->getResult();
-            auto previousCardResult= dynamic_cast<CardResult*>(previousResult);
+            auto previousCardResult= dynamic_cast<CardResult*>(walk->getResult());
 
             if(previousCardResult)
                 return previousCardResult;
 
-            previous= previous->getPreviousNode();
+            walk= walk->getPreviousNode();
         }
+    }
+
+    if(m_selectDeckNode)
+    {
+        return dynamic_cast<CardResult*>(m_selectDeckNode->getResult());
     }
 
     return nullptr;

@@ -852,22 +852,22 @@ bool ParsingToolBox::buildListOperator(QString& str, ExecutionNode*& node)
 bool ParsingToolBox::buildCardSelectOperator(QString& str, ExecutionNode*& node)
 {
     QString deckName;
-    if(readString(str, deckName))
-    {
-        ExecutionNode* node2;
-        auto deckNode= new DeckSelector();
-        deckNode->setDictDeck(m_deckDict);
-        deckNode->setDeckName(deckName);
-        node= deckNode;
-    }
+    if(!readString(str, deckName))
+        return false;
 
+    auto deckNode= new DeckSelector();
+    deckNode->setDictDeck(m_deckDict);
+    deckNode->setDeckName(deckName);
+    node= deckNode;
     return true;
 }
 
 bool ParsingToolBox::buildCardDrawOperator(QString& str, ExecutionNode*& node)
 {
     ExecutionNode* node2{nullptr};
-    buildCardSelectOperator(str, node2);
+    if(!buildCardSelectOperator(str, node2))
+        return false;
+
     Dice::DeckPosition p= Dice::DeckPosition::TopDeck;
     Dice::DeckReplacement r= Dice::DeckReplacement::None;
     qint64 index= -1;
@@ -891,7 +891,8 @@ bool ParsingToolBox::buildCardDrawOperator(QString& str, ExecutionNode*& node)
 bool ParsingToolBox::buildShuffleCard(QString& str, ExecutionNode*& node)
 {
     ExecutionNode* node2= nullptr;
-    buildCardSelectOperator(str, node2);
+    if(!buildCardSelectOperator(str, node2))
+        return false;
 
     auto shuffleNode= new ShuffleNode();
     shuffleNode->setSelectCardDeckNode(node2);
@@ -902,7 +903,8 @@ bool ParsingToolBox::buildShuffleCard(QString& str, ExecutionNode*& node)
 bool ParsingToolBox::buildResetCard(QString& str, ExecutionNode*& node)
 {
     ExecutionNode* node2= nullptr;
-    buildCardSelectOperator(str, node2);
+    if(!buildCardSelectOperator(str, node2))
+        return false;
 
     auto reset= new ResetDeck();
     reset->setSelectCardDeckNode(node2);
@@ -913,18 +915,34 @@ bool ParsingToolBox::buildResetCard(QString& str, ExecutionNode*& node)
 bool ParsingToolBox::buildCutCardDeck(QString& str, ExecutionNode*& node)
 {
     ExecutionNode* node2= nullptr;
-    buildCardSelectOperator(str, node2);
+    if(!buildCardSelectOperator(str, node2))
+        return false;
 
-    auto shuffleNode= new CutNode();
-    shuffleNode->setSelectCardDeckNode(node2);
-    node= shuffleNode;
+    auto cutNode= new CutNode();
+    cutNode->setSelectCardDeckNode(node2);
+
+    // Optional position parameter, e.g. q"deck"[_] to cut from the bottom.
+    Dice::DeckPosition p= Dice::DeckPosition::MiddleDeck;
+    qint64 index= -1;
+    if(readDeckPositionParameter(str, p, index))
+        cutNode->setPosition(p, index);
+
+    node= cutNode;
+
+    ExecutionNode* current= cutNode;
+    while(readOption(str, current))
+    {
+        current= ParsingToolBox::getLeafNode(current);
+    }
+
     return true;
 }
 
 bool ParsingToolBox::buildInsertCard(QString& str, ExecutionNode*& node)
 {
     ExecutionNode* node2= nullptr;
-    buildCardSelectOperator(str, node2);
+    if(!buildCardSelectOperator(str, node2))
+        return false;
 
     auto insertNode= new InsertNode();
     insertNode->setSelectCardDeckNode(node2);
@@ -1008,51 +1026,104 @@ bool ParsingToolBox::readDeckName(QString& str, QString& name)
     return false;
 }
 
-bool ParsingToolBox::readDeckPosition(QString& str, Dice::DeckPosition& p)
+// Reads the position part of a card draw parameter, i.e. the characters up to
+// the ',' or ']' separator (or the end of the string). The '|' (AtPosition)
+// character may be followed by the position index.
+bool ParsingToolBox::readDeckPosition(QString& str, Dice::DeckPosition& p, qint64& index)
 {
-    if(str.isEmpty())
-        return false;
-    auto idx= str.indexOf(",");
-    if(idx < 0)
-        idx= str.indexOf("]");
+    int stop= str.indexOf(',');
+    int end= str.indexOf(']');
+    int cut= -1;
+    if(end >= 0)
+        cut= (stop >= 0 && stop < end) ? stop : end;
+    else
+        cut= stop;
+    if(cut < 0)
+        cut= str.size();
 
-    auto c= str.first(idx);
-    str.remove(0, idx);
-    if(str.startsWith(","))
-        str.remove(0, 1);
-    p= m_deckPositionOperators.value(c, Dice::DeckPosition::TopDeck);
+    QString param= str.left(cut);
+    str.remove(0, cut);
+
+    if(param.isEmpty())
+    {
+        p= Dice::DeckPosition::TopDeck;
+        return true;
+    }
+
+    p= m_deckPositionOperators.value(param.left(1), Dice::DeckPosition::TopDeck);
+
+    if(p == Dice::DeckPosition::AtPosition)
+    {
+        param.remove(0, 1);
+        qint64 posIndex= -1;
+        if(readNumber(param, posIndex) && posIndex >= 0)
+            index= posIndex;
+    }
 
     return true;
 }
 
+// Reads an optional standalone position parameter, e.g. the [pos] part of a
+// cut command. Returns false when the string does not start with '['.
+bool ParsingToolBox::readDeckPositionParameter(QString& str, Dice::DeckPosition& p, qint64& index)
+{
+    if(!str.startsWith("["))
+        return false;
+
+    str.remove(0, 1);
+    readDeckPosition(str, p, index);
+    if(str.startsWith("]"))
+        str.remove(0, 1);
+
+    return true;
+}
+
+// Reads the replacement part of a card draw parameter, i.e. the characters up
+// to the ']' separator (or the end of the string). The '|' (AtPosition)
+// character may be followed by the replacement index.
 bool ParsingToolBox::readDeckReplacement(QString& str, Dice::DeckReplacement& r, qint64& index)
 {
-    if(str.isEmpty())
-        return false;
+    int end= str.indexOf(']');
+    int cut= (end >= 0) ? end : str.size();
 
-    auto idx= 1;
+    QString param= str.left(cut);
+    str.remove(0, cut);
 
-    auto c= str.first(idx);
-    str.remove(0, idx);
-    if(str.startsWith(","))
-        str.remove(0, 1);
+    if(param.isEmpty())
+    {
+        r= Dice::DeckReplacement::None;
+        return true;
+    }
 
-    r= m_deckReplacementOperators.value(c, Dice::DeckReplacement::None);
+    r= m_deckReplacementOperators.value(param.left(1), Dice::DeckReplacement::None);
+
+    if(r == Dice::DeckReplacement::AtPosition)
+    {
+        param.remove(0, 1);
+        qint64 replIndex= -1;
+        if(readNumber(param, replIndex) && replIndex >= 0)
+            index= replIndex;
+    }
 
     return true;
 }
 
+// Reads the full parameter block of a card draw: [position[,replacement]].
+// Both parts are optional, the block itself is optional too.
 bool ParsingToolBox::readParamaterForCardDraw(QString& str, Dice::DeckPosition& p, Dice::DeckReplacement& r,
                                               qint64& index)
 {
     if(!str.startsWith("["))
         return false;
     str.remove(0, 1);
-    readDeckPosition(str, p);
+
+    readDeckPosition(str, p, index);
+    if(str.startsWith(","))
+        str.remove(0, 1);
     readDeckReplacement(str, r, index);
 
-    if(r == Dice::DeckReplacement::AtPosition)
-        readNumber(str, index);
+    if(str.startsWith("]"))
+        str.remove(0, 1);
 
     return true;
 }

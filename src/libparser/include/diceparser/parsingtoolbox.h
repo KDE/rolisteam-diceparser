@@ -224,7 +224,8 @@ public:
     bool hasStringResult() const;
 
     bool readParamaterForCardDraw(QString& str, Dice::DeckPosition& p, Dice::DeckReplacement& r, qint64& index);
-    bool readDeckPosition(QString& str, Dice::DeckPosition& p);
+    bool readDeckPosition(QString& str, Dice::DeckPosition& p, qint64& index);
+    bool readDeckPositionParameter(QString& str, Dice::DeckPosition& p, qint64& index);
     bool readDeckReplacement(QString& str, Dice::DeckReplacement& r, qint64& index);
 
     // result

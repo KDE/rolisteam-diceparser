@@ -24,6 +24,12 @@ if(TARGET diceparser_qobject)
 endif()
 add_test(NAME tst_coverage COMMAND test_coverage)
 
+# Card deck suite: the decks:: operations and the card commands (C/z/w/q/v).
+add_executable(test_cards tst_cards.cpp)
+target_link_libraries(test_cards PUBLIC Qt6::Core Qt6::Gui Qt6::Test PRIVATE diceparser_shared)
+target_include_directories(test_cards PRIVATE ../../libparser/include ../../libparser/ ../../libparser/node ../../libparser/result)
+add_test(NAME tst_cards COMMAND test_cards)
+
 # Standalone benchmark (speed / memory / randomness). Branch agnostic: it
 # compiles against both the Qt and the standard C++ library.
 set(bench_source dice_benchmark.cpp)

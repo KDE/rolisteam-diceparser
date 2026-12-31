@@ -13,18 +13,25 @@ void DrawCardNode::run(ExecutionNode* previous)
 
     // previous node
     m_previousNode= previous;
-    if(isValid(!m_previousNode, Dice::ERROR_CODE::NO_PREVIOUS_ERROR, tr("No valid previous node")))
+
+    // The draw count comes from the previous scalar result; without a previous
+    // node (standalone draw command) a single card is drawn.
+    int num= 1;
+    if(previous)
+    {
+        auto previous_result= m_previousNode->getResult();
+        if(isValid(!previous_result, Dice::ERROR_CODE::NO_VALID_RESULT, tr("No result from previous node")))
+            return;
+
+        auto scalar= previous_result->getResult(Dice::RESULT_TYPE::SCALAR);
+        if(scalar.isValid())
+            num= static_cast<int>(scalar.toReal());
+
+        m_result->setPrevious(previous_result);
+    }
+
+    if(isValid(num <= 0, Dice::ERROR_CODE::NO_DICE_TO_ROLL, QObject::tr("No card to draw")))
         return;
-
-    auto previous_result= m_previousNode->getResult();
-    if(isValid(!previous_result, Dice::ERROR_CODE::NO_VALID_RESULT, tr("No result from previous node")))
-        return;
-
-    auto num= previous_result->getResult(Dice::RESULT_TYPE::SCALAR).toReal();
-
-    isValid(num <= 0, Dice::ERROR_CODE::NO_DICE_TO_ROLL, QObject::tr("No card to draw"));
-
-    m_result->setPrevious(previous_result);
 
     // selectDeck Node
     auto deckResult= getPreviousCardResult(previous);
@@ -33,10 +40,14 @@ void DrawCardNode::run(ExecutionNode* previous)
 
     m_cardResult->setCards(deckResult->cards());
     m_cardResult->setDeck(deckResult->deck());
+    m_cardResult->setOriginDeck(deckResult->originDeck());
 
     int from= 0;
     int r= -1;
-    auto cardCount= m_cardResult->deckCount();
+    auto cardCount= static_cast<int>(m_cardResult->deckCount());
+
+    if(isValid(cardCount <= 0, Dice::ERROR_CODE::CARDS_OUT_OF_RANGE, tr("The deck is empty")))
+        return;
 
     switch(m_position)
     {
@@ -56,8 +67,13 @@ void DrawCardNode::run(ExecutionNode* previous)
         break;
     }
 
-    if(isValid(from >= cardCount, Dice::ERROR_CODE::CARDS_OUT_OF_RANGE, tr("Draw card failed at %1").arg(from)))
+    if(isValid(num > cardCount, Dice::ERROR_CODE::CARDS_OUT_OF_RANGE,
+               tr("Draw card failed: only %1 card(s) available").arg(cardCount)))
         return;
+
+    // Make sure the block of cards fits into the deck: the start position is
+    // pulled back when the requested position is too close to the bottom.
+    from= qBound(0, from, cardCount - num);
 
     switch(m_replacement)
     {

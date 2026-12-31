@@ -39,8 +39,9 @@ void DeckSelector::run(ExecutionNode* previous)
     if(isValid(!m_dictDeck.contains(m_deckName), Dice::ERROR_CODE::CARD_DECK_UNFOUND, tr("Deck can't be found!")))
         return;
 
+    m_cardResult->setCards({});
     m_cardResult->setDeck(m_dictDeck.value(m_deckName));
-    CardResult::setOriginDeck(m_dictDeck.value(m_deckName));
+    m_cardResult->setOriginDeck(m_dictDeck.value(m_deckName));
 }
 
 qint64 DeckSelector::getPriority() const

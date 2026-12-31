@@ -2,8 +2,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #include "cardresult.h"
 
-QStringList CardResult::m_originCards{};
-
 CardResult::CardResult()
 {
     m_resultTypes= (static_cast<int>(Dice::RESULT_TYPE::CARDS) | static_cast<int>(Dice::RESULT_TYPE::STRING));
@@ -63,6 +61,7 @@ Result* CardResult::getCopy() const
     auto r= new CardResult();
     r->setCards(m_cards);
     r->setDeck(m_deck);
+    r->setOriginDeck(m_originCards);
     r->m_id= m_id;
     r->setPrevious(getPrevious());
     return r;
@@ -73,7 +72,7 @@ void CardResult::clear()
     m_cards.clear();
 }
 
-QStringList CardResult::originDeck()
+QStringList CardResult::originDeck() const
 {
     return m_originCards;
 }

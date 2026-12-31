@@ -18,18 +18,20 @@ void InsertNode::run(ExecutionNode* previous)
 
     m_result->setPrevious(previous_result);
 
-    auto cardData= previous_result->getResult(Dice::RESULT_TYPE::STRING).toString().split(",");
-
+    // The operation applies to the deck state produced by the previous nodes:
+    // the drawn cards (the hand) are returned to the deck. The deck selector,
+    // if any, only validates the deck name and is not run again.
     auto previous_card_result= getPreviousCardResult(previous);
 
-    if(previous_card_result)
-    {
-        m_cardResult->setCards(previous_card_result->cards());
-        m_cardResult->setDeck(previous_card_result->deck());
-    }
+    if(isValid(!previous_card_result, Dice::ERROR_CODE::NO_VALID_RESULT, tr("No card result")))
+        return;
+
+    m_cardResult->setCards(previous_card_result->cards());
+    m_cardResult->setDeck(previous_card_result->deck());
+    m_cardResult->setOriginDeck(previous_card_result->originDeck());
 
     int p= 0;
-    auto cardCount= m_cardResult->deckCount();
+    auto cardCount= static_cast<int>(m_cardResult->deckCount());
 
     switch(m_position)
     {
@@ -45,14 +47,19 @@ void InsertNode::run(ExecutionNode* previous)
         p= m_index;
         break;
     case Dice::DeckPosition::Random:
-        p= QRandomGenerator::global()->bounded(cardCount);
+        p= QRandomGenerator::global()->bounded(cardCount + 1);
         break;
     }
 
-    if(isValid(p >= cardCount, Dice::ERROR_CODE::CARDS_OUT_OF_RANGE, tr("Insert card failed at %1").arg(p)))
-        return;
+    // Any position outside of the deck simply clamps to its bounds.
+    p= qBound(0, p, cardCount);
 
-    auto b= decks::insert(p, m_cards, *m_cardResult);
+    // Without an explicit card list, the cards of the hand are returned.
+    auto cardsToInsert= m_cards.isEmpty() ? previous_card_result->cards() : m_cards;
+    if(cardsToInsert.isEmpty())
+        return; // nothing to return
+
+    auto b= decks::insert(p, cardsToInsert, *m_cardResult);
 
     if(isValid(!b, Dice::ERROR_CODE::CARDS_INSERT_FAILDED, tr("Unknown cards")))
         return;

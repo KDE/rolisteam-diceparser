@@ -25,13 +25,13 @@ public:
     Result* getCopy() const override;
     void clear() override;
 
-    static QStringList originDeck();
-    static void setOriginDeck(const QStringList& cards);
+    QStringList originDeck() const;
+    void setOriginDeck(const QStringList& cards);
 
 private:
-    QStringList m_deck;               // state of the deck
-    QStringList m_cards;              // pickup
-    static QStringList m_originCards; // readonly
+    QStringList m_deck;       // state of the deck
+    QStringList m_cards;      // pickup (drawn cards)
+    QStringList m_originCards; // initial state of the deck, used by reset/insert checks
 };
 
 #endif // CARDRESULT_H

@@ -20,6 +20,11 @@ public:
 protected:
     CardResult* m_cardResult{nullptr};
     ExecutionNode* m_selectDeckNode{nullptr};
+
+public:
+    // The deck selector lives outside of the next-node chain, so its errors
+    // (e.g. an unknown deck name) are merged in here to stay visible.
+    QMap<Dice::ERROR_CODE, QString> getExecutionErrorMap() override;
 };
 
 #endif // ABSTRACTCARDNODE_H

@@ -22,25 +22,29 @@ void CutNode::run(ExecutionNode* previous)
 
     m_cardResult->setCards(previous_result->cards());
     m_cardResult->setDeck(previous_result->deck());
+    m_cardResult->setOriginDeck(previous_result->originDeck());
     auto cardCount= m_cardResult->deckCount();
     int p= 0;
 
-    switch(m_position)
+    if(cardCount > 0)
     {
-    case Dice::DeckPosition::TopDeck:
-        break;
-    case Dice::DeckPosition::MiddleDeck:
-        p= (cardCount - 1) / 2;
-        break;
-    case Dice::DeckPosition::BottomDeck:
-        p= cardCount - 1;
-        break;
-    case Dice::DeckPosition::AtPosition:
-        p= m_index;
-        break;
-    case Dice::DeckPosition::Random:
-        p= QRandomGenerator::global()->bounded(cardCount);
-        break;
+        switch(m_position)
+        {
+        case Dice::DeckPosition::TopDeck:
+            break;
+        case Dice::DeckPosition::MiddleDeck:
+            p= (cardCount - 1) / 2;
+            break;
+        case Dice::DeckPosition::BottomDeck:
+            p= cardCount - 1;
+            break;
+        case Dice::DeckPosition::AtPosition:
+            p= m_index;
+            break;
+        case Dice::DeckPosition::Random:
+            p= QRandomGenerator::global()->bounded(cardCount);
+            break;
+        }
     }
 
     decks::cut(p, *m_cardResult);

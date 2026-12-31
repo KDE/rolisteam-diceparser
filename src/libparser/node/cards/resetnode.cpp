@@ -23,6 +23,7 @@ void ResetDeck::run(ExecutionNode* previous)
 
     m_cardResult->setCards(previous_result->cards());
     m_cardResult->setDeck(previous_result->deck());
+    m_cardResult->setOriginDeck(previous_result->originDeck());
 
     decks::reset(*m_cardResult);
 }
