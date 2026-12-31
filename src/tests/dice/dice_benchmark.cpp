@@ -44,12 +44,21 @@
 #include <chrono>
 #include <cmath>
 #include <cstdio>
+#include <cstdlib>
 #include <cstring>
 #include <string>
 #include <type_traits>
 #include <vector>
 
+// sys/resource.h (getrusage) is Unix-only; on Windows the memory helpers
+// below report -1 ("unavailable") instead.
+#if !defined(_WIN32)
 #include <sys/resource.h>
+#endif
+
+#ifndef M_PI
+#define M_PI 3.14159265358979323846
+#endif
 
 namespace
 {
@@ -74,14 +83,20 @@ namespace
     }
 
     // -------------------------------------------------------------------------
-    // Memory helpers (Linux / macOS).
+    // Memory helpers (Linux / macOS). On Windows they report -1, which the
+    // report consumers treat as "unavailable" (the /proc based helpers below
+    // already degrade the same way).
     // -------------------------------------------------------------------------
     long peakRssKb()
     {
+#if defined(_WIN32)
+        return -1; // getrusage() is Unix-only.
+#else
         struct rusage usage;
         if(getrusage(RUSAGE_SELF, &usage) != 0)
             return -1;
         return usage.ru_maxrss; // KB on Linux and macOS
+#endif
     }
     long currentRssKb()
     {
