@@ -57,6 +57,7 @@ DiceResult* getDiceResult(Result* result)
         dice= new DiceResult();
         auto die= new Die();
         die->setValue(value);
+        die->insertRollValue(value); // validators read getLastRolledValue()/getListValue()
         dice->insertResult(die);
         qCWarning(DiceCat) << "Error, no dice result";
     }

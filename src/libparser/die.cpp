@@ -53,7 +53,9 @@ Die::Die()
     , m_color("")
     , m_op(Dice::ArithmeticOperator::PLUS) //,m_mt(m_randomDevice)
 {
-    buildSeed();
+    // s_rng is seeded once at library load (static initialization);
+    // seeding per Die was re-creating the whole mt19937_64 state on
+    // every roll and discarding it (see ddff229).
 }
 
 Die::Die(const Die& die)
