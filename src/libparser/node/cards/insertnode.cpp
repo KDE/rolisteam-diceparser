@@ -10,13 +10,11 @@ InsertNode::InsertNode() : AbstractCardNode("%1 [label=\"InsertNode\"]") {}
 void InsertNode::run(ExecutionNode* previous)
 {
     m_previousNode= previous;
-    if(isValid(!m_previousNode, Dice::ERROR_CODE::NO_PREVIOUS_ERROR, tr("No valid previous node")))
-        return;
-    auto previous_result= m_previousNode->getResult();
-    if(isValid(!previous_result, Dice::ERROR_CODE::NO_VALID_RESULT, tr("No card result")))
-        return;
 
-    m_result->setPrevious(previous_result);
+    // A standalone insert (no previous node) takes its deck state from the
+    // selector; the hand is empty then, so the operation is a no-op.
+    if(!m_previousNode)
+        runCardSelection();
 
     // The operation applies to the deck state produced by the previous nodes:
     // the drawn cards (the hand) are returned to the deck. The deck selector,
@@ -25,6 +23,9 @@ void InsertNode::run(ExecutionNode* previous)
 
     if(isValid(!previous_card_result, Dice::ERROR_CODE::NO_VALID_RESULT, tr("No card result")))
         return;
+
+    m_result->setPrevious(m_previousNode ? m_previousNode->getResult()
+                                         : (m_selectDeckNode ? m_selectDeckNode->getResult() : nullptr));
 
     m_cardResult->setCards(previous_card_result->cards());
     m_cardResult->setDeck(previous_card_result->deck());

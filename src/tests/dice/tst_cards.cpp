@@ -110,6 +110,11 @@ private slots:
     void insertCommandTest();
     void errorCommandTest();
     void multiDeckTest();
+    void chainedDrawCommandTest();
+    void caseInsensitiveCommandTest();
+    void chainedOperationCommandTest();
+    void degenerateDeckCommandTest();
+    void standaloneCommandTest();
 };
 
 // ---------------------------------------------------------------------------
@@ -428,6 +433,18 @@ void TestCards::replacementCommandTest()
     // An unknown position character falls back to the top, p puts the drawn
     // card back at its original position.
     requireCardCommand(QStringLiteral("1C\"five\"[°,p]"), QStringList{QStringLiteral("c1")});
+
+    // OnBottom: the drawn card is put back at the bottom of the deck, so the
+    // deck is unchanged and the following draw returns the original deck.
+    requireCardCommand(QStringLiteral("1C\"five\"[_,_]5C\"five\""),
+                       QStringList{QStringLiteral("c5"), QStringLiteral("c1"), QStringLiteral("c2"),
+                                   QStringLiteral("c3"), QStringLiteral("c4"), QStringLiteral("c5")});
+
+    // OnPreviousPos: the card is put back where it was drawn from (here the
+    // middle of the deck), the deck is unchanged.
+    requireCardCommand(QStringLiteral("1C\"five\"[-,p]5C\"five\""),
+                       QStringList{QStringLiteral("c3"), QStringLiteral("c1"), QStringLiteral("c2"),
+                                   QStringLiteral("c3"), QStringLiteral("c4"), QStringLiteral("c5")});
 }
 
 // ---------------------------------------------------------------------------
@@ -567,6 +584,106 @@ void TestCards::multiDeckTest()
     bool hasAlias= false;
     auto strings= parser.stringResultFromEachInstruction(hasAlias);
     QCOMPARE(strings.value(0), QStringLiteral("c1"));
+}
+
+// ---------------------------------------------------------------------------
+// End to end: consecutive draws. The hand accumulates and each draw consumes
+// the deck left by the previous one.
+// ---------------------------------------------------------------------------
+void TestCards::chainedDrawCommandTest()
+{
+    requireCardCommand(QStringLiteral("2C\"five\"2C\"five\""),
+                       QStringList{QStringLiteral("c1"), QStringLiteral("c2"),
+                                   QStringLiteral("c3"), QStringLiteral("c4")});
+    requireCardCommand(QStringLiteral("1C\"five\"1C\"five\"1C\"five\""),
+                       QStringList{QStringLiteral("c1"), QStringLiteral("c2"), QStringLiteral("c3")});
+
+    // The second draw can carry a position parameter: 3 cards are taken from
+    // the top, then the 2 remaining ones from the bottom.
+    requireCardCommand(QStringLiteral("3C\"five\"2C\"five\"[_]"), fiveCards());
+}
+
+// ---------------------------------------------------------------------------
+// End to end: the operation characters are case insensitive (z, w, q, v). The
+// draw character is not tested in lowercase: 'c' is the reserved Count option
+// of the dice syntax.
+// ---------------------------------------------------------------------------
+void TestCards::caseInsensitiveCommandTest()
+{
+    // Lowercase insert: draw one card, put it back on top of the deck, draw
+    // two: the returned card is drawn again, the hand holds c1 and c2.
+    requireCardCommand(QStringLiteral("1C\"five\"z\"five\"2C\"five\""),
+                       QStringList{QStringLiteral("c1"), QStringLiteral("c2")});
+
+    // Uppercase reset: the reset empties the hand, the following draw starts
+    // again from the first card of the deck.
+    requireCardCommand(QStringLiteral("1C\"five\"V\"five\"1C\"five\""),
+                       QStringList{QStringLiteral("c1")});
+
+    // Uppercase cut: the middle cut of 5 cards moves the first 2 to the bottom.
+    requireCardCommand(QStringLiteral("Q\"five\"2C\"five\""),
+                       QStringList{QStringLiteral("c3"), QStringLiteral("c4")});
+
+    // Uppercase shuffle: the deck keeps all of its cards.
+    QStringList hand;
+    QVERIFY(runCardCommand(QStringLiteral("W\"five\"5C\"five\""), hand));
+    QCOMPARE(hand.size(), 5);
+    auto sorted= hand;
+    std::sort(sorted.begin(), sorted.end());
+    QCOMPARE(sorted, fiveCards());
+}
+
+// ---------------------------------------------------------------------------
+// End to end: operations chained together act on the same deck state.
+// ---------------------------------------------------------------------------
+void TestCards::chainedOperationCommandTest()
+{
+    // A cut followed by a reset: the reset restores the initial deck.
+    requireCardCommand(QStringLiteral("q\"five\"v\"five\"5C\"five\""), fiveCards());
+
+    // Draw 2 from the bottom (the deck holds c1,c2,c3), cut it in the middle
+    // (1 card moves to the bottom: c2,c3,c1) then draw everything.
+    requireCardCommand(QStringLiteral("2C\"five\"[_]q\"five\"3C\"five\""),
+                       QStringList{QStringLiteral("c4"), QStringLiteral("c5"), QStringLiteral("c2"),
+                                   QStringLiteral("c3"), QStringLiteral("c1")});
+
+    // Shuffle, draw 2, insert them back and draw 5: the hand holds the 5
+    // cards of the deck in some order.
+    QStringList hand;
+    QVERIFY(runCardCommand(QStringLiteral("w\"five\"2C\"five\"Z\"five\"5C\"five\""), hand));
+    QCOMPARE(hand.size(), 5);
+    auto sorted= hand;
+    std::sort(sorted.begin(), sorted.end());
+    QCOMPARE(sorted, fiveCards());
+}
+
+// ---------------------------------------------------------------------------
+// End to end: degenerate decks and clamped positions.
+// ---------------------------------------------------------------------------
+void TestCards::degenerateDeckCommandTest()
+{
+    // Drawing everything empties the deck: the next draw fails.
+    requireCardCommandFails(QStringLiteral("5C\"five\"5C\"five\""));
+
+    // A draw which does not fit in the remaining deck fails.
+    requireCardCommandFails(QStringLiteral("2C\"five\"[|3]5C\"five\""));
+
+    // A position beyond the deck is clamped: drawing 5 cards from position 9
+    // returns the whole deck.
+    requireCardCommand(QStringLiteral("5C\"five\"[|9]"), fiveCards());
+
+    // Drawing a single card from a position beyond the deck returns the last
+    // card.
+    requireCardCommand(QStringLiteral("1C\"five\"[|5]"), QStringList{QStringLiteral("c5")});
+}
+
+// ---------------------------------------------------------------------------
+// End to end: standalone operations do not fail and produce no card.
+// ---------------------------------------------------------------------------
+void TestCards::standaloneCommandTest()
+{
+    requireCardCommand(QStringLiteral("v\"five\""), QStringList());
+    requireCardCommand(QStringLiteral("z\"five\""), QStringList());
 }
 
 QTEST_MAIN(TestCards)
