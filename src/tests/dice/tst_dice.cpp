@@ -191,6 +191,8 @@ private slots:
 
     void switchCaseVariableMacroTest();
 
+    void countAfterVariableTest();
+
     void deterministTest();
     void deterministTest_data();
 
@@ -392,6 +394,12 @@ void TestDice::commandsTest_data()
     QTest::addRow("cmd94") << "15/7;floor($1);ceil($1);round($1)";
     QTest::addRow("cmd94") << "15/7;floor(15/7);ceil(15/7);round(15/7)";
     QTest::addRow("cmd95") << "10d5;3d6;\"@1\\n@2\"";
+    // The count operator 'c' applied to a variable of a previous instruction
+    // must not be swallowed by the card operator 'C' (case insensitive match).
+    QTest::addRow("cmd96") << "8d10;$1c[>6]";
+    QTest::addRow("cmd97") << "8d10;$1c[>6];$1c1;$2-$3";
+    QTest::addRow("cmd98") << "4-12;$1i:[>0]{12d6s}{4d6s};$2c[>3];$2c6;$2c1;$3+$1;$3-$5;$6-$5;"
+                              "$1i:[>0]{$8i:[<0]{\"Erfolge: $6\"}{\"kein Erfolg\"}}{\"nichts\"}";
 }
 
 void TestDice::rangedCommandsTest()
@@ -1552,6 +1560,32 @@ void TestDice::switchCaseVariableMacroTest()
 
         auto final= m_diceParser->finalStringResult([](const QString& value, const QString&, bool) { return value; });
         QCOMPARE(final, QStringLiteral("testing Test%1").arg(roll));
+    }
+}
+
+void TestDice::countAfterVariableTest()
+{
+    // Regression: the card operator keys are matched case insensitively, so
+    // the card key 'C' used to consume the count operator 'c' of $1c[>6] and
+    // leave the validator "[>6]" unparsed ("Unexpected character" warning,
+    // value passed through instead of being counted).
+    const QString cmd= QStringLiteral("8d10;$1c[>6]");
+
+    for(int i= 0; i < 50; ++i)
+    {
+        QVERIFY(m_diceParser->parseLine(cmd));
+        m_diceParser->start();
+        QVERIFY2(m_diceParser->humanReadableError().isEmpty(),
+                 m_diceParser->humanReadableError().toStdString().c_str());
+        QVERIFY2(m_diceParser->humanReadableWarning().isEmpty(),
+                 m_diceParser->humanReadableWarning().toStdString().c_str());
+
+        auto scalars= m_diceParser->scalarResultsFromEachInstruction();
+        QCOMPARE(scalars.size(), 2);
+        // The second result is the number of dice greater than 6 (0..8), not
+        // the sum of the dice nor the value passed through.
+        QVERIFY2(scalars.at(1) <= 8,
+                 qPrintable(QStringLiteral("expected a count (<= 8), got %1").arg(scalars.at(1))));
     }
 }
 

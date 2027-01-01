@@ -959,23 +959,42 @@ bool ParsingToolBox::readCard(QString& str, ExecutionNode*& node)
 {
     CardOperator currentOperator;
 
+    // The card operator keys are matched case insensitively and can collide
+    // with other operators (e.g. the card key 'C' vs the count option 'c' as
+    // in $1c[>6]). If the card node can't be built, the consumed characters
+    // must be given back so that the sequence can be parsed as another
+    // operator instead of being silently dropped.
+    const QString saved= str;
+
     if(!readCardOperator(str, currentOperator))
         return false;
 
+    bool hasNode= false;
     switch(currentOperator)
     {
     case CardDraw:
-        return buildCardDrawOperator(str, node);
+        hasNode= buildCardDrawOperator(str, node);
+        break;
     case CardShuffle:
-        return buildShuffleCard(str, node);
+        hasNode= buildShuffleCard(str, node);
+        break;
     case CardInsert:
-        return buildInsertCard(str, node);
+        hasNode= buildInsertCard(str, node);
+        break;
     case CardReset:
-        return buildResetCard(str, node);
+        hasNode= buildResetCard(str, node);
+        break;
     case CardCut:
-        return buildCutCardDeck(str, node);
+        hasNode= buildCutCardDeck(str, node);
+        break;
     }
-    return false;
+
+    if(!hasNode)
+    {
+        node= nullptr;
+        str= saved;
+    }
+    return hasNode;
 }
 
 bool ParsingToolBox::readDice(QString& str, ExecutionNode*& node)
