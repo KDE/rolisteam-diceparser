@@ -192,6 +192,9 @@ private slots:
     void listValueWithOption();
     void listValueWithOption_data();
 
+    void stringNewlineTest();
+    void stringNewlineTest_data();
+
 private:
     std::unique_ptr<Die> m_die;
     std::unique_ptr<DiceParser> m_diceParser;
@@ -1441,6 +1444,52 @@ void TestDice::listValueWithOption_data()
     // reroll until
     QTest::addRow("cmd5") << "[10]R10" << 10 << Dice::CompareOperator::LesserOrEqual << false;
     QTest::addRow("cmd6") << "[10]R1" << 10 << Dice::CompareOperator::LesserOrEqual << false;
+}
+
+void TestDice::stringNewlineTest()
+{
+    QFETCH(QString, cmd);
+    QFETCH(QString, mustNotContain);
+
+    bool a= m_diceParser->parseLine(cmd);
+    QVERIFY2(a, "parsing");
+
+    m_diceParser->start();
+    QVERIFY2(m_diceParser->humanReadableError().isEmpty(),
+             QString("Error: %1 - %2").arg(m_diceParser->humanReadableError(), cmd).toStdString().c_str());
+
+    auto result= m_diceParser->finalStringResult([](const QString& value, const QString&, bool) { return value; });
+
+    // The "\n" sequence of an output message must be transformed into a real
+    // newline, whether the message carries @N/$N placeholders or not.
+    QVERIFY2(result.contains(QChar('\n')),
+             QString("no newline in [%1] for [%2]").arg(result, cmd).toStdString().c_str());
+    QVERIFY2(!result.contains(QStringLiteral("\\n")),
+             QString("literal \\n left in [%1] for [%2]").arg(result, cmd).toStdString().c_str());
+
+    if(!mustNotContain.isEmpty())
+    {
+        QVERIFY2(!result.contains(mustNotContain),
+                 QString("[%1] left in [%2] for [%3]").arg(mustNotContain, result, cmd).toStdString().c_str());
+    }
+}
+
+void TestDice::stringNewlineTest_data()
+{
+    QTest::addColumn<QString>("cmd");
+    QTest::addColumn<QString>("mustNotContain");
+
+    // Plain string messages (transformed correctly even before the fix).
+    QTest::addRow("string-only") << "\"hello\\nworld\"" << QString();
+    QTest::addRow("multi-line") << "1d6;\"a\\nb\\nc\"" << QString();
+    // Regression: a message mixing "\n" with @N placeholders used to keep the
+    // literal "\n", because replacePlaceHolderToValue() rebuilt the output
+    // from the raw instruction strings instead of the processed result.
+    QTest::addRow("placeholder-after") << "3d6;\"@1\\n@2\"" << QString();
+    QTest::addRow("placeholder-before") << "1d6;\"before\\nafter @1\"" << QString();
+    QTest::addRow("cmd95") << "10d5;3d6;\"@1\\n@2\"" << QString();
+    // The same rebuild also dropped the $N substitutions applied beforehand.
+    QTest::addRow("variable-and-placeholder") << "1d6;1d6;\"sum=$1\\nsecond=@2\"" << "$1";
 }
 
 void TestDice::cleanupTestCase() {}

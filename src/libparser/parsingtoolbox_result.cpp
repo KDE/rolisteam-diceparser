@@ -304,14 +304,34 @@ QString ParsingToolBox::finalStringResult(std::function<QString(const QString&, 
     auto stringResult= resultWithPlaceHolder.isEmpty() ? allStringlist.join(",") : resultWithPlaceHolder.join(",");
 
     auto pairScalar= finalScalarResult();
+    auto diceListResult= listOfDiceResult(diceResultFromEachInstruction(), true).join(",").trimmed();
 
     stringResult.replace("%1", pairScalar.first);
-    stringResult.replace("%2", listOfDiceResult(diceResultFromEachInstruction(), true).join(",").trimmed());
+    stringResult.replace("%2", diceListResult);
     stringResult.replace("%3", pairScalar.second);
     stringResult.replace("\\n", "\n");
 
     QMap<Dice::ERROR_CODE, QString> errorMap;
     stringResult= ParsingToolBox::replaceVariableToValue(stringResult, allStringlist, errorMap);
+
+    // replacePlaceHolderToValue() rebuilds the output from the original
+    // instruction strings stored in placeHolderInfo (it needs the instruction
+    // id to resolve the negative "@-N" placeholders), ignoring the processed
+    // stringResult except as a fallback. Apply the same substitutions to those
+    // strings as well, otherwise the rebuilt output loses the "\n" -> newline
+    // conversion and the "$N" variable values (regression).
+    for(auto& info : placeHolderInfo)
+    {
+        for(auto& sub : info.second)
+        {
+            sub.replace("%1", pairScalar.first);
+            sub.replace("%2", diceListResult);
+            sub.replace("%3", pairScalar.second);
+            sub.replace("\\n", "\n");
+            sub= ParsingToolBox::replaceVariableToValue(sub, allStringlist, errorMap);
+        }
+    }
+
     stringResult= ParsingToolBox::replacePlaceHolderToValue(stringResult, listFull, removeUnhighlighted,
                                                             placeHolderInfo, colorize, errorMap);
     return stringResult;
