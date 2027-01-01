@@ -18,6 +18,12 @@ void SwitchCaseNode::setStopAtFirt(bool b)
 
 void SwitchCaseNode::run(ExecutionNode* previous)
 {
+    // The same node may be run several times (execute() chains it again
+    // through m_nextNode, and branch copies re-execute it). The string
+    // result must reflect the current execution only, so clear any text
+    // accumulated by a previous run.
+    m_stringResult->clear();
+
     if(isValid(!previous, Dice::ERROR_CODE::NO_PREVIOUS_ERROR, tr("No previous node before Switch/Case operator")))
         return;
 
@@ -181,6 +187,9 @@ qint64 SwitchCaseNode::getPriority() const
 ExecutionNode* SwitchCaseNode::getCopy() const
 {
     SwitchCaseNode* node= new SwitchCaseNode();
+    // Keep the stop-at-first ('^') flag, otherwise a nested switch-case
+    // (copied by IfNode::run) would silently degrade to the concatenating form.
+    node->setStopAtFirt(m_stopAtFirst);
     for(auto const& info : std::as_const(m_branchList))
     {
         node->insertCase(info->node, info->validatorList);

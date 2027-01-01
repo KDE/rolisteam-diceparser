@@ -12,6 +12,11 @@ void StringResult::addText(QString text)
 {
     m_value.append(text);
 }
+void StringResult::clear()
+{
+    DiceResult::clear();
+    m_value.clear();
+}
 StringResult::~StringResult() {}
 bool StringResult::hasResultOfType(Dice::RESULT_TYPE resultType) const
 {

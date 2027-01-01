@@ -191,6 +191,11 @@ private slots:
 
     void switchCaseVariableMacroTest();
 
+    void nestedSwitchCaseTest();
+    void nestedSwitchCaseTest_data();
+
+    void nestedHuntCommandTest();
+
     void countAfterVariableTest();
 
     void deterministTest();
@@ -1560,6 +1565,124 @@ void TestDice::switchCaseVariableMacroTest()
 
         auto final= m_diceParser->finalStringResult([](const QString& value, const QString&, bool) { return value; });
         QCOMPARE(final, QStringLiteral("testing Test%1").arg(roll));
+    }
+}
+
+void TestDice::nestedSwitchCaseTest()
+{
+    QFETCH(QString, cmd);
+    QFETCH(QString, expected);
+    QFETCH(int, lastInstructionIndex);
+
+    QVERIFY(m_diceParser->parseLine(cmd));
+    m_diceParser->start();
+    QVERIFY2(m_diceParser->humanReadableError().isEmpty(),
+             m_diceParser->humanReadableError().toStdString().c_str());
+    QVERIFY2(m_diceParser->humanReadableWarning().isEmpty(),
+             m_diceParser->humanReadableWarning().toStdString().c_str());
+
+    bool hasAlias= false;
+    auto strings= m_diceParser->stringResultFromEachInstruction(hasAlias);
+    QCOMPARE(strings.size(), lastInstructionIndex + 1);
+    QCOMPARE(strings.at(lastInstructionIndex), expected);
+
+    // The final result must not duplicate the switch branch text: the switch
+    // node used to run once per parent-if execution and StringResult::addText
+    // used to append instead of replacing, so the branch was repeated.
+    auto final= m_diceParser->finalStringResult([](const QString& value, const QString&, bool) { return value; });
+    if(!expected.isEmpty())
+    {
+        QCOMPARE(final.count(expected), 1);
+    }
+}
+
+void TestDice::nestedSwitchCaseTest_data()
+{
+    QTest::addColumn<QString>("cmd");
+    QTest::addColumn<QString>("expected");
+    QTest::addColumn<int>("lastInstructionIndex");
+
+    // Regression: an exclusive switch (S^) nested inside an if block lost its
+    // stopAtFirst flag through ExecutionNode::getCopy() and its StringResult
+    // accumulated across repeated run() calls, so the first matching branch
+    // was emitted once per execution and then repeated (x3/x4 depending on
+    // the branch-copy semantics of the build).
+    QTest::addRow("nested-exclusive-switch-in-single-if")
+            << QStringLiteral("2;1;$1i:[>=2]{$2S^[=1]{\"Terrible\"}[=2]{\"Lousy\"}[=3]{\"Almost\"}}")
+            << QStringLiteral("Terrible")
+            << 2;
+    QTest::addRow("nested-exclusive-switch-in-two-level-ifs")
+            << QStringLiteral("66;2;$2-3;$1i:[>55]{$2i:[2..19]{$3S^[<=1]{\"Terrible\"}[<=3]{\"Lousy\"}[<=6]{\"Almost\"}}}")
+            << QStringLiteral("Terrible")
+            << 3;
+    QTest::addRow("nested-exclusive-switch-second-branch")
+            << QStringLiteral("66;5;$2-3;$1i:[>55]{$2i:[2..19]{$3S^[<=1]{\"Terrible\"}[<=3]{\"Lousy\"}[<=6]{\"Almost\"}}}")
+            << QStringLiteral("Lousy")
+            << 3;
+    QTest::addRow("nested-switch-without-caret-still-concatenates")
+            << QStringLiteral("66;2;$2-3;$1i:[>55]{$2i:[2..19]{$3S[<=1]{\"Terrible\"}[<=3]{\"Lousy\"}[<=6]{\"Almost\"}}}")
+            << QStringLiteral("Terrible,Lousy,Almost")
+            << 3;
+    QTest::addRow("nested-switch-on-computed-scalar")
+            << QStringLiteral("4;2;$1-$2;$1i:[>=3]{$3S^[=2]{\"Two\"}[=3]{\"Three\"}}")
+            << QStringLiteral("Two")
+            << 3;
+}
+
+void TestDice::nestedHuntCommandTest()
+{
+    // Regression: the user's "Beginner Hunting - Water Prey" command nests an
+    // exclusive switch inside two if blocks; its branch text must appear
+    // exactly once in the final result, whatever the roll.
+    const QString cmd= QStringLiteral("1d100;1d20;$2-3;1L[ minnow[3], eel[1]];1L[,];"
+                                      "$1i:[>55]{\" You caught sight of a $4!\"}{\"$5Unfortunately, you don't find any prey.\"};"
+                                      "$1i:[>55]{$2i:[2..19]{$3S^[<=1]{\"[$3] Terrible Hunt\"}[<=3]{\"[$3] Lousy Hunt\"}"
+                                      "[<=6]{\"[$3] Almost Got It\"}[<=14]{\"[$3] Mediocre Hunt\"}[<=19]{\"[$3] Good Hunt\"}"
+                                      "[>=20]{\"[$3] Excellent Hunt\"}}{$2i:[=1]{\"Ouch\"}{$2i:[=20]{\"absolutely massive\"}}}}");
+
+    for(int i= 0; i < 50; ++i)
+    {
+        QVERIFY(m_diceParser->parseLine(cmd));
+        m_diceParser->start();
+        QVERIFY2(m_diceParser->humanReadableError().isEmpty(),
+                 m_diceParser->humanReadableError().toStdString().c_str());
+
+        auto scalars= m_diceParser->scalarResultsFromEachInstruction();
+        QVERIFY(scalars.size() >= 3);
+        const int d100= static_cast<int>(scalars.at(0));
+        const int d20= static_cast<int>(scalars.at(1));
+        const int mod= d20 - 3;
+
+        auto final= m_diceParser->finalStringResult([](const QString& value, const QString&, bool) { return value; });
+
+        // When both gates are open, the nested switch fires and its branch
+        // text must appear exactly once (it used to be repeated x3/x4).
+        if(d100 > 55 && d20 >= 2 && d20 <= 19)
+        {
+            QString expectedBranch;
+            if(mod <= 1)
+                expectedBranch= QStringLiteral("Terrible Hunt");
+            else if(mod <= 3)
+                expectedBranch= QStringLiteral("Lousy Hunt");
+            else if(mod <= 6)
+                expectedBranch= QStringLiteral("Almost Got It");
+            else if(mod <= 14)
+                expectedBranch= QStringLiteral("Mediocre Hunt");
+            else if(mod <= 19)
+                expectedBranch= QStringLiteral("Good Hunt");
+            else
+                expectedBranch= QStringLiteral("Excellent Hunt");
+            QVERIFY2(final.count(expectedBranch) == 1,
+                     qPrintable(QStringLiteral("expected exactly one '%1' in: %2").arg(expectedBranch, final)));
+        }
+        // No branch text may ever be duplicated, gate open or closed.
+        QVERIFY2(final.count(QStringLiteral("Terrible Hunt")) <= 1
+                     && final.count(QStringLiteral("Lousy Hunt")) <= 1
+                     && final.count(QStringLiteral("Almost Got It")) <= 1
+                     && final.count(QStringLiteral("Mediocre Hunt")) <= 1
+                     && final.count(QStringLiteral("Good Hunt")) <= 1
+                     && final.count(QStringLiteral("Excellent Hunt")) <= 1,
+                 qPrintable(QStringLiteral("duplicated hunt text: %1").arg(final)));
     }
 }
 

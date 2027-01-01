@@ -21,6 +21,7 @@ public:
      */
     virtual ~StringResult() override;
     void addText(QString text);
+    void clear() override;
     void finished();
     QString getText() const;
     virtual QVariant getResult(Dice::RESULT_TYPE) override;
