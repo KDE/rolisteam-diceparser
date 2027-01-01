@@ -186,6 +186,11 @@ private slots:
     void switchCaseTest();
     void switchCaseTest_data();
 
+    void switchCaseCommandTest();
+    void switchCaseCommandTest_data();
+
+    void switchCaseVariableMacroTest();
+
     void deterministTest();
     void deterministTest_data();
 
@@ -1490,6 +1495,64 @@ void TestDice::stringNewlineTest_data()
     QTest::addRow("cmd95") << "10d5;3d6;\"@1\\n@2\"" << QString();
     // The same rebuild also dropped the $N substitutions applied beforehand.
     QTest::addRow("variable-and-placeholder") << "1d6;1d6;\"sum=$1\\nsecond=@2\"" << "$1";
+}
+
+void TestDice::switchCaseCommandTest()
+{
+    QFETCH(QString, cmd);
+    QFETCH(QString, expected);
+
+    QVERIFY(m_diceParser->parseLine(cmd));
+    m_diceParser->start();
+    QVERIFY2(m_diceParser->humanReadableError().isEmpty(),
+             m_diceParser->humanReadableError().toStdString().c_str());
+
+    bool hasAlias= false;
+    auto strings= m_diceParser->stringResultFromEachInstruction(hasAlias);
+    QVERIFY(!strings.isEmpty());
+    QCOMPARE(strings.last(), expected);
+}
+
+void TestDice::switchCaseCommandTest_data()
+{
+    QTest::addColumn<QString>("cmd");
+    QTest::addColumn<QString>("expected");
+
+    // The switch-case operator (S) maps a value to a text branch; it is the
+    // documented way to avoid chaining several if blocks.
+    QTest::addRow("literal") << "3S[=1]{\"Test1\"}[=2]{\"Test2\"}[=3]{\"Test3\"}" << QStringLiteral("Test3");
+    QTest::addRow("no-match-falls-to-default") << "3S[=1]{\"a\"}[=2]{\"b\"}{\"def\"}" << QStringLiteral("def");
+    QTest::addRow("first-match-wins-over-default") << "1S[=1]{\"a\"}{\"def\"}" << QStringLiteral("a");
+    QTest::addRow("exclusive-mode") << "2S^[=1]{\"a\"}[=2]{\"b\"}[=3]{\"c\"}" << QStringLiteral("b");
+}
+
+void TestDice::switchCaseVariableMacroTest()
+{
+    // Macro pattern: map the result of a previous instruction ($1) to a text
+    // branch with the switch-case operator, then reuse it in a following
+    // message ($2). Exactly one branch must be selected for any roll value.
+    const QString cmd= QStringLiteral("d3;$1S[=1]{\"Test1\"}[=2]{\"Test2\"}[=3]{\"Test3\"};\"testing $2\"");
+
+    for(int i= 0; i < 50; ++i)
+    {
+        QVERIFY(m_diceParser->parseLine(cmd));
+        m_diceParser->start();
+        QVERIFY2(m_diceParser->humanReadableError().isEmpty(),
+                 m_diceParser->humanReadableError().toStdString().c_str());
+
+        bool hasAlias= false;
+        auto strings= m_diceParser->stringResultFromEachInstruction(hasAlias);
+        auto scalars= m_diceParser->scalarResultsFromEachInstruction();
+        QCOMPARE(strings.size(), 3);
+        QVERIFY(!scalars.isEmpty());
+
+        auto roll= static_cast<int>(scalars.at(0));
+        QVERIFY2(roll >= 1 && roll <= 3, qPrintable(QStringLiteral("roll out of range: %1").arg(roll)));
+        QCOMPARE(strings.at(1), QStringLiteral("Test%1").arg(roll));
+
+        auto final= m_diceParser->finalStringResult([](const QString& value, const QString&, bool) { return value; });
+        QCOMPARE(final, QStringLiteral("testing Test%1").arg(roll));
+    }
 }
 
 void TestDice::cleanupTestCase() {}

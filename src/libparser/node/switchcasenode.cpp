@@ -3,7 +3,6 @@
 #include "switchcasenode.h"
 
 #include "stringresult.h"
-#include <QDebug>
 #include <diceparser/parsingtoolbox.h>
 #include <memory>
 
@@ -61,7 +60,6 @@ void SwitchCaseNode::run(ExecutionNode* previous)
     };
     for(auto const& info : std::as_const(m_branchList))
     {
-        qDebug() << info->validatorList;
         if(m_stopAtFirst && !finalResultList.isEmpty())
             break;
         if(info->validatorList)
@@ -162,7 +160,6 @@ void SwitchCaseNode::run(ExecutionNode* previous)
         }
     }*/
 
-    qDebug() << "after loop and lambda";
     for(auto const& str : std::as_const(finalResultList))
         m_stringResult->addText(str);
 
