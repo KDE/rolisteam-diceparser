@@ -37,5 +37,14 @@ void DiceImageViewer::paint(QPainter* painter)
 
     painter->setRenderHint(QPainter::SmoothPixmapTransform, true);
 
-    painter->drawImage(boundingRect(), m_image, m_image.rect());
+    const QRectF targetRect= boundingRect();
+
+    QSizeF scaledSize= m_image.size();
+    scaledSize.scale(targetRect.size(), Qt::KeepAspectRatio);
+
+    const QRectF imageRect(targetRect.center().x() - scaledSize.width() / 2.0,
+                           targetRect.center().y() - scaledSize.height() / 2.0, scaledSize.width(),
+                           scaledSize.height());
+
+    painter->drawImage(imageRect, m_image);
 }

@@ -131,7 +131,8 @@ ApplicationWindow {
                     Rectangle {
                         color: "white"
                         DiceImageViewer {
-                            anchors.centerIn: parent
+                            //anchors.centerIn: parent
+                            anchors.fill: parent
                             imageData: DiceParserController.imageData
                         }
                     }
