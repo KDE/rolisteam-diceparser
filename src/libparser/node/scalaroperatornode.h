@@ -78,6 +78,12 @@ public:
 
     void setNextNode(ExecutionNode* node) override;
 
+    /**
+     * @brief getInternalNode
+     * @return
+     */
+    ExecutionNode* getInternalNode() const override { return m_internalNode; }
+
 private:
     /**
      * @brief add

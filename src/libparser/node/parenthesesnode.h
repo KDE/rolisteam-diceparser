@@ -15,6 +15,11 @@ public:
     virtual void run(ExecutionNode* previous= nullptr);
 
     void setInternelNode(ExecutionNode* node);
+    /**
+     * @brief getInternalNode
+     * @return
+     */
+    ExecutionNode* getInternalNode() const override { return m_internalNode; }
     virtual qint64 getPriority() const override;
     virtual ExecutionNode* getCopy() const override;
     virtual void generateDotTree(QString&) override;

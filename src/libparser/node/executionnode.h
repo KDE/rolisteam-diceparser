@@ -54,6 +54,13 @@ public:
     virtual ExecutionNode* getPreviousNode() const;
     void setPreviousNode(ExecutionNode* node);
     /**
+     * @brief getInternalNode
+     * Returns the head of the internal (sub-)expression chain managed by this
+     * node or nullptr when the node does not manage any internal chain.
+     * @return
+     */
+    virtual ExecutionNode* getInternalNode() const { return nullptr; }
+    /**
      * @brief toString
      * @return
      */
