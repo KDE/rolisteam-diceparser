@@ -76,12 +76,19 @@
 DiceParser is a software component dedicated to rolling dice through simple commands.
 It is available on several platforms: as a component included in Rolisteam, as a Discord bot, on Twitter, and as a command line application.
 
+## Roll dice on each platform
+
+| platform | start character(s) | more information |
+|---|---|---|
+| Discord | `/r` | Wait for discord to show you the command menu, then type your command: `/r 2d6`. To install DiceParser on your server [http://www.rolisteam.org/discord.html](http://www.rolisteam.org/discord.html) |
+| Rolisteam | `!` | [Documentation](https://doc.rolisteam.org/21_dice_roller/) |
+| dice | nothing | dice is a command line application to roll dice: `dice "2d6"` |
+
 ## About examples in this documentation
 
 To keep things clear, the examples in this documentation do not show the start up prefix.
 Please remember to add the proper prefix where you run the dice command: Rolisteam, Discord, IRC…
-If you don't know it, try `!`.
-The prefix allows the system to identify your command.
+(see previous chapter).
 
 ## How to roll a die
 
@@ -193,30 +200,30 @@ The following operators tune a roll or a result:
 
 | Operator | Name | Description |
 |---|---|---|
-| `k` | Keep | Keeps the X higher dice |
-| `K` | Explode and keep | Explodes on the maximum value, then keeps the X higher dice |
-| `kl` | Keep lower | Keeps the X lowest dice |
-| `s` | Sort | Sorts the dice list (`sl` sorts it in ascending order) |
-| `c` | Count | Counts the dice which fit a validator |
-| `r` | Reroll | Rerolls the dice which fit a validator |
-| `R` | Reroll until | Rerolls the dice which fit a validator until they do not fit it anymore |
-| `e` | Explode | Explodes the dice which fit a validator |
-| `a` | Add | Rerolls a die which fits a validator and adds the new value, once |
-| `o` | Occurrence | Counts and sorts the occurrences of each value |
-| `@` | Backward jump | Applies the following operator to the nearest preceding dice pool |
-| `p` | Paint | Paints dice |
-| `f` | Filter | Removes the dice which fit a validator |
-| `m` | Merge | Gathers several instructions into one dice result |
-| `b` | Bind | Gathers several instructions while keeping the instruction references |
-| `i` | if | Runs one instruction if a condition is true, another one otherwise |
-| `g` | Group | Groups the dice (Seven Sea system) |
-| `S` | Switch case | Transforms a value into text |
-| `T` | Transform | Transforms the dice values according to conditions |
-| `t` | All the same | Rerolls and adds while all dice show the same value (Tunnels & Trolls) |
-| `y` | Spread | Turns each exploded die into separate dice |
-| `u` | Unique | Removes the duplicate values |
-| `;` | Next instruction | Separates two instructions |
-| `#` | Comment | Ignores everything after the `#` |
+| `k` | [Keep](#keep) | Keeps the X higher dice |
+| `K` | [Explode and keep](#explode-and-keep) | Explodes on the maximum value, then keeps the X higher dice |
+| `kl` | [Keep lower](#keep-lower-dice) | Keeps the X lowest dice |
+| `s` | [Sort](#sort) | Sorts the dice list (`sl` sorts it in ascending order) |
+| `c` | [Count](#count) | Counts the dice which fit a validator |
+| `r` | [Reroll](#reroll) | Rerolls the dice which fit a validator |
+| `R` | [Reroll until](#reroll-until) | Rerolls the dice which fit a validator until they do not fit it anymore |
+| `e` | [Explode](#explode) | Explodes the dice which fit a validator |
+| `a` | [Add](#add) | Rerolls a die which fits a validator and adds the new value, once |
+| `o` | [Occurrence](#occurrence) | Counts and sorts the occurrences of each value |
+| `@` | [Backward jump](#backward-jump) | Applies the following operator to the nearest preceding dice pool |
+| `p` | [Paint](#paint) | Paints dice |
+| `f` | [Filter](#filter) | Removes the dice which fit a validator |
+| `m` | [Merge](#merge) | Gathers several instructions into one dice result |
+| `b` | [Bind](#bind) | Gathers several instructions while keeping the instruction references |
+| `i` | [if](#if) | Runs one instruction if a condition is true, another one otherwise |
+| `g` | [Group](#group) | Groups the dice (Seven Sea system) |
+| `S` | [Switch case](#switch-case) | Transforms a value into text |
+| `T` | [Transform](#transform) | Transforms the dice values according to conditions |
+| `t` | [All the same](#all-the-same) | Rerolls and adds while all dice show the same value (Tunnels & Trolls) |
+| `y` | [Spread](#spread) | Turns each exploded die into separate dice |
+| `u` | [Unique](#unique) | Removes the duplicate values |
+| `;` | [Next instruction](#instructions) | Separates two instructions |
+| `#` | [Comment](#comment) | Ignores everything after the `#` |
 
 ### Keep
 
@@ -1438,15 +1445,6 @@ The merge operator is useful when you want to use a dice operator on all rolled 
 The `k` operator to keep as many dice as you roll is pretty useless because it is the default behavior.
 
 ## Platform specific documentation
-
-### Roll dice on each platform
-
-| platform | start character(s) | more information |
-|---|---|---|
-| Rolisteam | `!` | [Documentation](http://wiki.rolisteam.org/index.php/En:Dice) |
-| Discord | `/r` | To install DiceParser on your server [http://www.rolisteam.org/discord.html](http://www.rolisteam.org/discord.html) |
-| Twitter | `#roll` | Twit any message starting with #roll followed by a dice command (e.g. `#roll 2d6`) |
-| dice | nothing | dice is a command line application to roll dice: `dice "2d6"` |
 
 ### Known limitations
 
