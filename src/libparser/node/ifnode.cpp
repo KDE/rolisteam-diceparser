@@ -203,10 +203,14 @@ void IfNode::run(ExecutionNode* previous)
             {
                 m_nextNode= nextNode;
             }
-            nextNode->execute(previousLoop);
-            previousLoop= getLeafNode(nextNode);
+            else
+            {
+                nextNode->execute(previousLoop);
+                previousLoop= getLeafNode(nextNode);
+            }
         }
     }
+    Q_UNUSED(previousLoop)
 }
 
 void IfNode::setValidatorList(ValidatorList* val)

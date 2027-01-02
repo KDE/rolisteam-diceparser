@@ -6,6 +6,7 @@
 #include <QtTest/QtTest>
 
 #include <algorithm>
+#include <numeric>
 
 #include "diceparser/dicealias.h"
 #include "diceparser/diceparser.h"
@@ -212,6 +213,9 @@ private slots:
 
     void backwardJumpTargetsNearestPoolTest();
     void backwardJumpWithParenthesesTest();
+
+    void ifScalarBranchRunsOnceTest();
+    void ifScalarBranchRunsOnceTest_data();
 
 private:
     std::unique_ptr<Die> m_die;
@@ -1892,6 +1896,62 @@ void TestDice::backwardJumpWithParenthesesTest()
                                 .arg(qRound(scalars.first()))
                                 .arg(valuesToString(values))));
     }
+}
+
+void TestDice::ifScalarBranchRunsOnceTest()
+{
+    // Regression test: the branch taken by the "i:" if operator must be
+    // executed exactly once. The condition of "Ni:" is evaluated on the scalar
+    // N (the number preceding the operator), not on a dice pool. For
+    // "4i:[>10]{12d6}{4d6}", 4 is never greater than 10, so the false branch
+    // {4d6} runs: the result holds exactly 4 dice and the scalar result is
+    // their sum. Before the fix, the branch copy was executed immediately in
+    // IfNode::run() and also stored in m_nextNode, so the generic execute()
+    // ran it a second time: the result held 8 dice instead of 4 (and 24
+    // instead of 12 for the true branch below).
+    QFETCH(QString, cmd);
+    QFETCH(int, expectedDiceCount);
+
+    auto identity= [](const QString& value, const QString&, bool) { return value; };
+
+    for(int i= 0; i < 50; ++i)
+    {
+        QVERIFY(m_diceParser->parseLine(cmd));
+        m_diceParser->start();
+        QVERIFY2(m_diceParser->humanReadableError().isEmpty(),
+                 m_diceParser->humanReadableError().toStdString().c_str());
+        QVERIFY2(m_diceParser->humanReadableWarning().isEmpty(),
+                 m_diceParser->humanReadableWarning().toStdString().c_str());
+
+        auto values= diceValuesFromResultAsJson(m_diceParser->resultAsJSon(identity));
+        QVERIFY2(values.size() == expectedDiceCount,
+                 qPrintable(QStringLiteral("run %1: expected %2 dice, got %3 (values %4)")
+                                .arg(i)
+                                .arg(expectedDiceCount)
+                                .arg(values.size())
+                                .arg(valuesToString(values))));
+
+        const int expectedSum= std::accumulate(values.begin(), values.end(), 0);
+        auto scalars= m_diceParser->scalarResultsFromEachInstruction();
+        QCOMPARE(scalars.size(), 1);
+        QVERIFY2(qRound(scalars.first()) == expectedSum,
+                 qPrintable(QStringLiteral("run %1: expected scalar %2, got %3 (values %4)")
+                                .arg(i)
+                                .arg(expectedSum)
+                                .arg(qRound(scalars.first()))
+                                .arg(valuesToString(values))));
+    }
+}
+
+void TestDice::ifScalarBranchRunsOnceTest_data()
+{
+    QTest::addColumn<QString>("cmd");
+    QTest::addColumn<int>("expectedDiceCount");
+
+    // The scalar 4 is never greater than 10: the false branch {4d6} runs once.
+    QTest::addRow("false-branch") << "4i:[>10]{12d6}{4d6}" << 4;
+    // The scalar 20 is greater than 10: the true branch {12d6} runs once.
+    QTest::addRow("true-branch") << "20i:[>10]{12d6}{4d6}" << 12;
 }
 
 void TestDice::cleanupTestCase() {}
