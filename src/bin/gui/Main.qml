@@ -124,16 +124,57 @@ ApplicationWindow {
                         vertical: true
                     }
                     ScrollView {
+                        SplitView.fillWidth: true
                         TextArea {
                             text: DiceParserController.objectTree
                         }
                     }
-                    Rectangle {
-                        color: "white"
+                    ScrollView {
+                        SplitView.fillWidth: true
+                        SplitView.fillHeight: true
                         DiceImageViewer {
+                            id: imageView
                             //anchors.centerIn: parent
                             anchors.fill: parent
                             imageData: DiceParserController.imageData
+
+                            // The wheel zooms in and out around the cursor position.
+                            WheelHandler {
+                                onWheel: (event) => {
+                                    const previousZoom= imageView.zoom
+                                    const cursor= Qt.point(event.x - imageView.width / 2,
+                                                           event.y - imageView.height / 2)
+                                    imageView.zoom= previousZoom * Math.pow(1.0015, event.angleDelta.y)
+                                    const appliedZoom= imageView.zoom / previousZoom
+                                    if(Math.abs(appliedZoom - 1) > 0.000001) {
+                                        // Keep the point under the cursor fixed while zooming.
+                                        imageView.offset= Qt.point(cursor.x * (1 - appliedZoom) + imageView.offset.x * appliedZoom,
+                                                                   cursor.y * (1 - appliedZoom) + imageView.offset.y * appliedZoom)
+                                        event.accepted= true
+                                    }
+                                }
+                            }
+
+                            // Drag pans the image; a double click resets the view.
+                            MouseArea {
+                                anchors.fill: parent
+                                acceptedButtons: Qt.LeftButton
+                                property point pressPosition
+                                property point pressOffset
+                                onPressed: (mouse) => {
+                                    pressPosition= Qt.point(mouse.x, mouse.y)
+                                    pressOffset= imageView.offset
+                                }
+                                onPositionChanged: (mouse) => {
+                                    if(pressed)
+                                        imageView.offset= Qt.point(pressOffset.x + mouse.x - pressPosition.x,
+                                                                   pressOffset.y + mouse.y - pressPosition.y)
+                                }
+                                onDoubleClicked: {
+                                    imageView.zoom= 1
+                                    imageView.offset= Qt.point(0, 0)
+                                }
+                            }
                         }
                     }
                 }
