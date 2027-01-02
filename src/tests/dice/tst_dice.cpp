@@ -1,8 +1,11 @@
 // Copyright (C) 2026 Renaud Guezennec
 // SPDX-License-Identifier: GPL-3.0-or-later
 #include <QtCore/QCoreApplication>
+#include <QtCore/QJsonDocument>
 #include <QtCore/QString>
 #include <QtTest/QtTest>
+
+#include <algorithm>
 
 #include "diceparser/dicealias.h"
 #include "diceparser/diceparser.h"
@@ -206,6 +209,9 @@ private slots:
 
     void stringNewlineTest();
     void stringNewlineTest_data();
+
+    void backwardJumpTargetsNearestPoolTest();
+    void backwardJumpWithParenthesesTest();
 
 private:
     std::unique_ptr<Die> m_die;
@@ -1709,6 +1715,182 @@ void TestDice::countAfterVariableTest()
         // the sum of the dice nor the value passed through.
         QVERIFY2(scalars.at(1) <= 8,
                  qPrintable(QStringLiteral("expected a count (<= 8), got %1").arg(scalars.at(1))));
+    }
+}
+
+// Extracts the rolled dice values (in command order) from the JSON result of
+// the last parsed command, the same way the CLI builds its details string.
+static QList<int> diceValuesFromResultAsJson(const QString& jsonResult)
+{
+    QList<int> values;
+    auto doc= QJsonDocument::fromJson(jsonResult.toUtf8());
+    auto instructions= doc.object()["instructions"].toArray();
+    for(const auto& instruction : std::as_const(instructions))
+    {
+        auto diceVals= instruction.toObject()["diceval"].toArray();
+        for(const auto& diceval : std::as_const(diceVals))
+            values << diceval.toObject()["value"].toInt();
+    }
+    return values;
+}
+
+static int countValue(const QList<int>& values, int value)
+{
+    return static_cast<int>(std::count_if(values.begin(), values.end(),
+                                          [value](int v) { return v == value; }));
+}
+
+static QString valuesToString(const QList<int>& values)
+{
+    QStringList strings;
+    for(int value : values)
+        strings << QString::number(value);
+    return strings.join(',');
+}
+
+void TestDice::backwardJumpTargetsNearestPoolTest()
+{
+    // The backward jump operator @ applies its count to the nearest preceding
+    // dice pool (v1.9.0 semantics). For "17d6c[=7]+1d6c[=1]+@c[=1]" the @c[=1]
+    // counts the 1s inside the 1d6 pool, which is the nearest pool to @, not
+    // inside the 17d6 pool. The JSON details list the most recently rolled pool
+    // first: the single 1d6 value comes first, then the 17 values of the 17d6
+    // pool (the order only depends on the command structure, not on the rolls).
+    // The expected result is an invariant over the rolled values:
+    //   result = count7(17d6 pool)          [= 0, a d6 never shows 7]
+    //            + (1d6 value == 1)         [1d6c[=1]]
+    //            + (1d6 value == 1)         [@c[=1] on 1d6]
+    // The command is rolled repeatedly; the invariant breaks as soon as @ jumps
+    // to the wrong pool.
+    const QString cmd= QStringLiteral("17d6c[=7]+1d6c[=1]+@c[=1]");
+    auto identity= [](const QString& value, const QString&, bool) { return value; };
+
+    for(int i= 0; i < 50; ++i)
+    {
+        QVERIFY(m_diceParser->parseLine(cmd));
+        m_diceParser->start();
+        QVERIFY2(m_diceParser->humanReadableError().isEmpty(),
+                 m_diceParser->humanReadableError().toStdString().c_str());
+        QVERIFY2(m_diceParser->humanReadableWarning().isEmpty(),
+                 m_diceParser->humanReadableWarning().toStdString().c_str());
+
+        auto values= diceValuesFromResultAsJson(m_diceParser->resultAsJSon(identity));
+        QCOMPARE(values.size(), 18);
+
+        const auto lastPool= values.mid(1, 17);   // the 17d6 pool
+        const auto nearestPool= values.mid(0, 1); // the 1d6 pool: nearest to @, listed first
+        const auto expected= countValue(lastPool, 7) + 2 * countValue(nearestPool, 1);
+
+        auto scalars= m_diceParser->scalarResultsFromEachInstruction();
+        QCOMPARE(scalars.size(), 1);
+        QVERIFY2(qRound(scalars.first()) == expected,
+                 qPrintable(QStringLiteral("run %1: expected %2, got %3 (values %4)")
+                                .arg(i)
+                                .arg(expected)
+                                .arg(qRound(scalars.first()))
+                                .arg(valuesToString(values))));
+    }
+
+    // Same semantics with the pools swapped: @ counts inside the 17d6 pool,
+    // which is the nearest pool to @, so
+    //   result = (1d6 value == 1) + count7(17d6 pool) + count1(17d6 pool)
+    // The formula below does not depend on which pool the detail list puts
+    // first: whether the 1d6 value sits at the first or at the last position,
+    // "(first value == 1)" plus "count of 1s among the 17 remaining values"
+    // always equals "(1d6 == 1) + count1(17d6)".
+    const QString swapped= QStringLiteral("1d6c[=1]+17d6c[=7]+@c[=1]");
+
+    for(int i= 0; i < 50; ++i)
+    {
+        QVERIFY(m_diceParser->parseLine(swapped));
+        m_diceParser->start();
+        QVERIFY2(m_diceParser->humanReadableError().isEmpty(),
+                 m_diceParser->humanReadableError().toStdString().c_str());
+        QVERIFY2(m_diceParser->humanReadableWarning().isEmpty(),
+                 m_diceParser->humanReadableWarning().toStdString().c_str());
+
+        auto values= diceValuesFromResultAsJson(m_diceParser->resultAsJSon(identity));
+        QCOMPARE(values.size(), 18);
+
+        const auto secondPool= values.mid(1, 17); // the 17d6 pool: nearest to @
+        const auto expected= (values.first() == 1 ? 1 : 0) + countValue(secondPool, 7) +
+                             countValue(secondPool, 1);
+
+        auto scalars= m_diceParser->scalarResultsFromEachInstruction();
+        QCOMPARE(scalars.size(), 1);
+        QVERIFY2(qRound(scalars.first()) == expected,
+                 qPrintable(QStringLiteral("run %1: expected %2, got %3 (values %4)")
+                                .arg(i)
+                                .arg(expected)
+                                .arg(qRound(scalars.first()))
+                                .arg(valuesToString(values))));
+    }
+}
+
+void TestDice::backwardJumpWithParenthesesTest()
+{
+    // The backward jump must also reach a dice pool nested inside parentheses:
+    // "(17d6c[=7]+1d6c[=1])+@c[=1]" used to contribute 0 silently because the
+    // pool is not on the previous node spine of the @ operator. @ counts inside
+    // the nearest pool of the parenthesized expression, the 1d6 one. For this
+    // command the JSON details list the 1d6 value first and the 17d6 values
+    // last, so the expected result is:
+    //   result = count7(last 17 values) + (1st value == 1)   [1d6c[=1]]
+    //            + (1st value == 1)                          [@c[=1] on 1d6]
+    const QString cmd= QStringLiteral("(17d6c[=7]+1d6c[=1])+@c[=1]");
+    auto identity= [](const QString& value, const QString&, bool) { return value; };
+
+    for(int i= 0; i < 50; ++i)
+    {
+        QVERIFY(m_diceParser->parseLine(cmd));
+        m_diceParser->start();
+        QVERIFY2(m_diceParser->humanReadableError().isEmpty(),
+                 m_diceParser->humanReadableError().toStdString().c_str());
+        QVERIFY2(m_diceParser->humanReadableWarning().isEmpty(),
+                 m_diceParser->humanReadableWarning().toStdString().c_str());
+
+        auto values= diceValuesFromResultAsJson(m_diceParser->resultAsJSon(identity));
+        QCOMPARE(values.size(), 18);
+
+        const auto lastPool= values.mid(1, 17);  // the 17d6 pool
+        const auto nearestPool= values.mid(0, 1); // the 1d6 pool: nearest to @
+        const auto expected= countValue(lastPool, 7) + 2 * countValue(nearestPool, 1);
+
+        auto scalars= m_diceParser->scalarResultsFromEachInstruction();
+        QCOMPARE(scalars.size(), 1);
+        QVERIFY2(qRound(scalars.first()) == expected,
+                 qPrintable(QStringLiteral("run %1: expected %2, got %3 (values %4)")
+                                .arg(i)
+                                .arg(expected)
+                                .arg(qRound(scalars.first()))
+                                .arg(valuesToString(values))));
+    }
+
+    // Simpler form: the @ counts the 1s of the parenthesized pool a second time.
+    const QString single= QStringLiteral("(17d6c[=1])+@c[=1]");
+
+    for(int i= 0; i < 50; ++i)
+    {
+        QVERIFY(m_diceParser->parseLine(single));
+        m_diceParser->start();
+        QVERIFY2(m_diceParser->humanReadableError().isEmpty(),
+                 m_diceParser->humanReadableError().toStdString().c_str());
+        QVERIFY2(m_diceParser->humanReadableWarning().isEmpty(),
+                 m_diceParser->humanReadableWarning().toStdString().c_str());
+
+        auto values= diceValuesFromResultAsJson(m_diceParser->resultAsJSon(identity));
+        QCOMPARE(values.size(), 17);
+
+        const auto expected= 2 * countValue(values, 1);
+
+        auto scalars= m_diceParser->scalarResultsFromEachInstruction();
+        QCOMPARE(scalars.size(), 1);
+        QVERIFY2(qRound(scalars.first()) == expected,
+                 qPrintable(QStringLiteral("run %1: expected %2, got %3 (values %4)")
+                                .arg(i)
+                                .arg(expected)
+                                .arg(qRound(scalars.first()))
+                                .arg(valuesToString(values))));
     }
 }
 
